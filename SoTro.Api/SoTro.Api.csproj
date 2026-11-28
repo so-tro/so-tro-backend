@@ -12,7 +12,11 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SoTro.Application\SoTro.Application.csproj" />
+    <ProjectReference Include="..\SoTro.Infrastructure\SoTro.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

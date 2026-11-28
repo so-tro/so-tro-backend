@@ -20,7 +20,22 @@ cd SoTro.Api
 dotnet run
 ```
 
-Kiểm tra: http://localhost:5026/api/health
+## Cấu trúc (Clean Architecture)
+
+| Project | Nội dung | Tham chiếu |
+|---|---|---|
+| `SoTro.Domain` | `Entities`, `Enums`, `Exceptions`, `Common`: nghiệp vụ lõi, không phụ thuộc thư viện ngoài | không |
+| `SoTro.Application` | `Interfaces` (`Repositories`, `Services`), `Services` (xử lý nghiệp vụ), `DTOs`, `Validators` | Domain |
+| `SoTro.Infrastructure` | `Data` (DbContext, cấu hình bảng, migration), `Repositories`, `Services` (tích hợp ngoài) | Application |
+| `SoTro.Api` | `Controllers`, `Program.cs` | Application, Infrastructure (chỉ để đăng ký DI) |
+
+Controller chỉ gọi qua Application, không dùng trực tiếp `AppDbContext`.
+
+Lệnh migration:
+
+```bash
+dotnet ef migrations add <Ten> -p SoTro.Infrastructure -s SoTro.Api -o Data/Migrations
+```
 
 ## Cấu hình
 

@@ -31,9 +31,11 @@ dotnet run
 
 Controller chỉ gọi qua Application, không dùng trực tiếp `AppDbContext`.
 
-Lệnh migration:
+Migration (chạy từ thư mục gốc của repo):
 
 ```bash
+dotnet tool restore   # cài dotnet-ef đúng phiên bản, chạy một lần
+dotnet ef database update -p SoTro.Infrastructure -s SoTro.Api
 dotnet ef migrations add <Ten> -p SoTro.Infrastructure -s SoTro.Api -o Data/Migrations
 ```
 

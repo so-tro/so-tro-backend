@@ -1,9 +1,13 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Ghi chú /// được đưa thành comment trong database, xem Infrastructure/Data/XmlCommentExtensions.cs -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Không bắt buộc ghi chú cho mọi thành viên public (liên kết, giá trị enum) -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
 </Project>

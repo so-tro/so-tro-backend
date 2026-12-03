@@ -2,8 +2,10 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using SoTro.Api.Auth;
 using SoTro.Api.Middleware;
 using SoTro.Application;
+using SoTro.Application.Interfaces.Services;
 using SoTro.Application.Options;
 using SoTro.Infrastructure;
 
@@ -17,6 +19,8 @@ builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.Section));
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 

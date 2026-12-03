@@ -23,6 +23,164 @@ namespace SoTro.Infrastructure.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("SoTro.Domain.Entities.Lease", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<string>("CheckoutNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("checkout_note")
+                        .HasComment("Ghi chú khi trả phòng, ví dụ lý do trừ cọc.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<long>("DepositAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deposit_amount")
+                        .HasComment("Tiền cọc đã nhận (đồng).");
+
+                    b.Property<long?>("DepositRefund")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deposit_refund")
+                        .HasComment("Tiền cọc đã trả lại khi trả phòng (đồng).");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date")
+                        .HasComment("Ngày trả phòng. Null là đang thuê.");
+
+                    b.Property<int>("Occupants")
+                        .HasColumnType("integer")
+                        .HasColumnName("occupants")
+                        .HasComment("Số người ở.");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id")
+                        .HasComment("Chủ trọ quản lý.");
+
+                    b.Property<long>("RentAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rent_amount")
+                        .HasComment("Giá thuê thực tế mỗi tháng (đồng).");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id")
+                        .HasComment("Phòng được thuê.");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date")
+                        .HasComment("Ngày vào.");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id")
+                        .HasComment("Người thuê đại diện.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leases");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_leases_owner_id");
+
+                    b.HasIndex("RoomId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_leases_one_active_per_room")
+                        .HasFilter("end_date IS NULL");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_leases_tenant_id");
+
+                    b.HasIndex("RoomId", "StartDate")
+                        .HasDatabaseName("ix_leases_room_id_start_date");
+
+                    b.ToTable("leases", null, t =>
+                        {
+                            t.HasComment("Một đợt thuê phòng. Chưa có ngày trả là đang thuê.");
+
+                            t.HasCheckConstraint("ck_leases_end_after_start", "end_date IS NULL OR end_date >= start_date");
+                        });
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.Property", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<string>("AddressLine")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("address_line")
+                        .HasComment("Số nhà, ngõ, đường.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name")
+                        .HasComment("Tên do chủ trọ tự đặt, không trùng trong cùng một chủ trọ.");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id")
+                        .HasComment("Chủ trọ sở hữu.");
+
+                    b.Property<string>("Province")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("province")
+                        .HasComment("Tỉnh hoặc thành phố.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.Property<string>("Ward")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("ward")
+                        .HasComment("Phường hoặc xã.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_properties");
+
+                    b.HasIndex("OwnerId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_properties_owner_id_name");
+
+                    b.ToTable("properties", null, t =>
+                        {
+                            t.HasComment("Nhà trọ. Một chủ trọ có nhiều nhà trọ.");
+                        });
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -89,6 +247,115 @@ namespace SoTro.Infrastructure.Data.Migrations
                     b.ToTable("refresh_tokens", null, t =>
                         {
                             t.HasComment("Refresh token, chỉ lưu bản băm.");
+                        });
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.Room", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<long>("BaseRent")
+                        .HasColumnType("bigint")
+                        .HasColumnName("base_rent")
+                        .HasComment("Giá thuê niêm yết mỗi tháng (đồng).");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code")
+                        .HasComment("Số hoặc tên phòng, không trùng trong cùng một nhà.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<int>("Floor")
+                        .HasColumnType("integer")
+                        .HasColumnName("floor")
+                        .HasComment("Tầng.");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id")
+                        .HasComment("Chủ trọ sở hữu.");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("property_id")
+                        .HasComment("Nhà trọ chứa phòng.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rooms");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_rooms_owner_id");
+
+                    b.HasIndex("PropertyId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_rooms_property_id_code");
+
+                    b.ToTable("rooms", null, t =>
+                        {
+                            t.HasComment("Phòng trong nhà trọ. Phòng trống hay đang thuê suy ra từ đợt thuê, không lưu.");
+                        });
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.Tenant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("full_name")
+                        .HasComment("Họ và tên.");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id")
+                        .HasComment("Chủ trọ quản lý.");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone")
+                        .HasComment("Số điện thoại, cũng là số Zalo.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tenants");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_tenants_owner_id");
+
+                    b.ToTable("tenants", null, t =>
+                        {
+                            t.HasComment("Người thuê đại diện. Không có tài khoản đăng nhập.");
                         });
                 });
 
@@ -277,6 +544,46 @@ namespace SoTro.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SoTro.Domain.Entities.Lease", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leases_users_owner_id");
+
+                    b.HasOne("SoTro.Domain.Entities.Room", "Room")
+                        .WithMany("Leases")
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leases_rooms_room_id");
+
+                    b.HasOne("SoTro.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leases_tenants_tenant_id");
+
+                    b.Navigation("Room");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.Property", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_properties_users_owner_id");
+
+                    b.Navigation("Owner");
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.RefreshToken", b =>
                 {
                     b.HasOne("SoTro.Domain.Entities.RefreshToken", "ReplacedBy")
@@ -297,6 +604,35 @@ namespace SoTro.Infrastructure.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SoTro.Domain.Entities.Room", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rooms_users_owner_id");
+
+                    b.HasOne("SoTro.Domain.Entities.Property", "Property")
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rooms_properties_property_id");
+
+                    b.Navigation("Property");
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.Tenant", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tenants_users_owner_id");
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.UserToken", b =>
                 {
                     b.HasOne("SoTro.Domain.Entities.User", "User")
@@ -307,6 +643,11 @@ namespace SoTro.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_user_tokens_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.Room", b =>
+                {
+                    b.Navigation("Leases");
                 });
 
             modelBuilder.Entity("SoTro.Domain.Entities.User", b =>

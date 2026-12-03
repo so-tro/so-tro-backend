@@ -1,36 +1,52 @@
 using Microsoft.EntityFrameworkCore;
+using SoTro.Application.Interfaces.Services;
 using SoTro.Domain.Common;
 using SoTro.Domain.Entities;
 
 namespace SoTro.Infrastructure.Data;
 
 /// <summary>DbContext của ứng dụng, mỗi DbSet ứng với một bảng.</summary>
-public class AppDbContext(DbContextOptions<AppDbContext> options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser currentUser)
     : DbContext(options), SoTro.Application.Interfaces.Repositories.IUnitOfWork
 {
+    // Chưa đăng nhập thì là Guid.Empty, không khớp chủ trọ nào nên không đọc được gì.
+    private Guid CurrentOwnerId => currentUser.UserId ?? Guid.Empty;
+
     // Tài khoản
-    /// <inheritdoc cref="User"/>
     public DbSet<User> Users => Set<User>();
-    /// <inheritdoc cref="RefreshToken"/>
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-    /// <inheritdoc cref="UserToken"/>
     public DbSet<UserToken> UserTokens => Set<UserToken>();
+
+    // Nhà trọ
+    public DbSet<Property> Properties => Set<Property>();
+    public DbSet<Room> Rooms => Set<Room>();
+
+    // Khách thuê
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<Lease> Leases => Set<Lease>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         modelBuilder.ApplyConventions();
+
+        // Tách dữ liệu giữa các chủ trọ. Mỗi entity nghiệp vụ mới có OwnerId phải thêm filter ở đây.
+        modelBuilder.Entity<Property>().HasQueryFilter(property => property.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<Room>().HasQueryFilter(room => room.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<Tenant>().HasQueryFilter(tenant => tenant.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<Lease>().HasQueryFilter(lease => lease.OwnerId == CurrentOwnerId);
+
         modelBuilder.ApplyXmlComments(); // Gọi cuối vì comment của enum phụ thuộc kiểu lưu.
     }
 
-    /// <inheritdoc/>
+    // Gán thời gian tạo, cập nhật trước khi lưu.
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         SetTimestamps();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    /// <inheritdoc/>
+    // Bản bất đồng bộ của SaveChanges ở trên.
     public override Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {

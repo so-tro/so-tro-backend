@@ -7,7 +7,7 @@ namespace SoTro.Api.Middleware;
 /// <summary>Đổi AppException thành ProblemDetails. Lỗi khác để framework trả 500.</summary>
 public class AppExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
 {
-    /// <inheritdoc/>
+    // Chỉ xử lý AppException; trả false để framework tự trả 500 cho lỗi khác.
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)
     {
         if (exception is not AppException app) return false;

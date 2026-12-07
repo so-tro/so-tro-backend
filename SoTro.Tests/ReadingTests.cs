@@ -129,6 +129,33 @@ public sealed class ReadingTests : IDisposable
         Assert.Equal(ErrorKind.NotFound, other.Kind);
     }
 
+    [Fact]
+    public async Task Bill_uses_the_price_of_that_period_once_all_meters_are_in()
+    {
+        using (var db = Db(_alice))
+        {
+            db.PricingConfigs.AddRange(Price(November, 4_000), Price(new DateOnly(2026, 12, 1), 9_000));
+            db.SaveChanges();
+        }
+
+        // Tháng 10 chưa có giá.
+        var october = await Save(_alice, October, Input(100, 150));
+        Assert.NotNull(october.BillingNotice);
+        Assert.Null(october.Rooms[0].Bill);
+
+        // Mới có điện, chưa có nước.
+        var partial = await Save(_alice, November, Input(null, 250));
+        Assert.Null(partial.BillingNotice);
+        Assert.Null(partial.Rooms[0].Bill);
+
+        var water = Input(10, 15);
+        water.Kind = MeterKind.Water;
+        var full = await Save(_alice, November, water);
+
+        // 100 kWh × 4.000 + 5 m³ × 10.000, tiền phòng 0.
+        Assert.Equal(450_000, full.Rooms[0].Bill!.Total);
+    }
+
     // ---- Hỗ trợ ----
 
     private AppDbContext Db(Guid userId) => new(
@@ -140,11 +167,18 @@ public sealed class ReadingTests : IDisposable
     {
         var db = Db(userId);
         return new ReadingService(new MeterReadingRepository(db), new RoomRepository(db),
-            new PropertyRepository(db), new PricingRepository(db), db, new FixedClock());
+            new PropertyRepository(db), new PricingRepository(db), new ServiceFeeRepository(db), db, new FixedClock());
     }
 
     private Task<ReadingSheetDto> Save(Guid userId, DateOnly period, ReadingInput input) =>
         Service(userId).SaveAsync(_house, new SaveReadingsRequest { Period = period, Readings = [input] }, default);
+
+    private PricingConfig Price(DateOnly from, long electricity) => new()
+    {
+        Id = Guid.NewGuid(), OwnerId = _alice, PropertyId = _house, EffectiveFrom = from,
+        ElectricityMode = ElectricityMode.Flat, ElectricityPrice = electricity,
+        WaterMode = WaterMode.PerCubicMeter, WaterPrice = 10_000, InvoiceDueDay = 5,
+    };
 
     private ReadingInput Input(decimal? previous, decimal current) => new()
     {

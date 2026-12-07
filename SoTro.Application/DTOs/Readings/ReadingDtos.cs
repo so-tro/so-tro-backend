@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using SoTro.Domain.Billing;
 using SoTro.Domain.Enums;
 
 namespace SoTro.Application.DTOs.Readings;
@@ -55,8 +56,13 @@ public record MeterDto(
     decimal? PreviousValue, bool PreviousFromLastPeriod, decimal? CurrentValue, decimal? Consumption,
     decimal? AverageConsumption, decimal? OldMeterFinal, decimal? NewMeterStart, string? Note);
 
-/// <summary>Một phòng trong bảng chốt số.</summary>
-public record ReadingRowDto(Guid RoomId, string RoomCode, string? TenantName, MeterDto Electricity, MeterDto Water);
+/// <summary>Một phòng trong bảng chốt số. Bill tính theo số đã lưu, null khi chưa tính được.</summary>
+public record ReadingRowDto(
+    Guid RoomId, string RoomCode, string? TenantName, MeterDto Electricity, MeterDto Water, Bill? Bill);
 
-/// <summary>Bảng chốt số của một nhà trong một kỳ. NeedsWater false là nhà không tính nước theo đồng hồ.</summary>
-public record ReadingSheetDto(DateOnly Period, bool NeedsWater, IReadOnlyList<ReadingRowDto> Rooms);
+/// <summary>
+/// Bảng chốt số của một nhà trong một kỳ. NeedsWater false là nhà không tính nước theo đồng hồ.
+/// BillingNotice khác null là cả nhà chưa tính được tiền, nội dung là lý do.
+/// </summary>
+public record ReadingSheetDto(
+    DateOnly Period, bool NeedsWater, string? BillingNotice, IReadOnlyList<ReadingRowDto> Rooms);

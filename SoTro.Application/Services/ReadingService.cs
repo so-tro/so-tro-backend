@@ -1,6 +1,7 @@
 using SoTro.Application.DTOs.Readings;
 using SoTro.Application.Interfaces.Repositories;
 using SoTro.Application.Interfaces.Services;
+using SoTro.Domain.Billing;
 using SoTro.Domain.Entities;
 using SoTro.Domain.Enums;
 using SoTro.Domain.Exceptions;
@@ -13,6 +14,7 @@ public class ReadingService(
     IRoomRepository rooms,
     IPropertyRepository properties,
     IPricingRepository pricing,
+    IServiceFeeRepository serviceFees,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IReadingService
 {
@@ -106,18 +108,39 @@ public class ReadingService(
         Guid propertyId, DateOnly month, List<MeterReading> all, CancellationToken ct)
     {
         var list = await ListRoomsAsync(propertyId, month, all, ct);
-        var config = await pricing.GetLatestAsync(propertyId, ct);
 
-        var rows = list.Select(room => new ReadingRowDto(
-            room.Id,
-            room.Code,
-            room.Leases.OrderByDescending(lease => lease.StartDate).FirstOrDefault()?.Tenant.FullName,
-            ToMeter(History(all, room.Id, MeterKind.Electricity), month),
-            ToMeter(History(all, room.Id, MeterKind.Water), month))).ToList();
+        // Giá của đúng kỳ này, để kỳ cũ không bị tính theo giá mới.
+        var config = await pricing.GetEffectiveAsync(propertyId, month, ct);
+        var tiers = config?.ElectricityMode == ElectricityMode.Tiered
+            ? (await pricing.GetTariffAsync(month, ct))?.Tiers.ToList() ?? []
+            : [];
+        var fees = await serviceFees.ListByPropertyAsync(propertyId, ct);
+        var notice = config is null
+            ? $"Chưa có giá điện nước áp dụng cho kỳ {month:MM/yyyy}."
+            : config.ElectricityMode == ElectricityMode.Tiered && tiers.Count == 0
+                ? $"Chưa có biểu giá điện bậc thang cho kỳ {month:MM/yyyy}."
+                : null;
 
         // Chưa cấu hình giá thì vẫn cho nhập nước.
         var needsWater = config is null || config.WaterMode == WaterMode.PerCubicMeter;
-        return new ReadingSheetDto(month, needsWater, rows);
+
+        var rows = list.Select(room =>
+        {
+            var lease = room.Leases.OrderByDescending(item => item.StartDate).FirstOrDefault();
+            var electricity = ToMeter(History(all, room.Id, MeterKind.Electricity), month);
+            var water = ToMeter(History(all, room.Id, MeterKind.Water), month);
+
+            // Chỉ tính khi đã có đủ số cần thiết.
+            var bill = notice is null && lease is not null && electricity.Consumption is { } kwh
+                && (!needsWater || water.Consumption is not null)
+                    ? BillCalculator.Calculate(new BillInput(config!, tiers, fees, lease.RentAmount, lease.Occupants,
+                        kwh, water.Consumption ?? 0))
+                    : null;
+
+            return new ReadingRowDto(room.Id, room.Code, lease?.Tenant.FullName, electricity, water, bill);
+        }).ToList();
+
+        return new ReadingSheetDto(month, needsWater, notice, rows);
     }
 
     // Phòng có người thuê trong kỳ, hoặc đã có số của kỳ đó.

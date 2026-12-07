@@ -181,6 +181,98 @@ namespace SoTro.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SoTro.Domain.Entities.MeterReading", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<decimal>("Consumption")
+                        .HasPrecision(12, 1)
+                        .HasColumnType("numeric(12,1)")
+                        .HasColumnName("consumption")
+                        .HasComment("Số đã dùng trong kỳ.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<decimal>("CurrentValue")
+                        .HasPrecision(12, 1)
+                        .HasColumnType("numeric(12,1)")
+                        .HasColumnName("current_value")
+                        .HasComment("Số cuối kỳ.");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind")
+                        .HasComment("Điện hay nước. Giá trị: Electricity = Điện (kWh); Water = Nước (m³).");
+
+                    b.Property<decimal?>("NewMeterStart")
+                        .HasPrecision(12, 1)
+                        .HasColumnType("numeric(12,1)")
+                        .HasColumnName("new_meter_start")
+                        .HasComment("Số đầu của đồng hồ mới. Null là không thay đồng hồ.");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note")
+                        .HasComment("Ghi chú, ví dụ ngày thay đồng hồ.");
+
+                    b.Property<decimal?>("OldMeterFinal")
+                        .HasPrecision(12, 1)
+                        .HasColumnType("numeric(12,1)")
+                        .HasColumnName("old_meter_final")
+                        .HasComment("Số cuối của đồng hồ cũ. Null là không thay đồng hồ.");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id")
+                        .HasComment("Chủ trọ sở hữu.");
+
+                    b.Property<DateOnly>("Period")
+                        .HasColumnType("date")
+                        .HasColumnName("period")
+                        .HasComment("Ngày 1 của tháng tính tiền.");
+
+                    b.Property<decimal>("PreviousValue")
+                        .HasPrecision(12, 1)
+                        .HasColumnType("numeric(12,1)")
+                        .HasColumnName("previous_value")
+                        .HasComment("Số đầu kỳ.");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id")
+                        .HasComment("Phòng được chốt số.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.HasKey("Id")
+                        .HasName("pk_meter_readings");
+
+                    b.HasIndex("OwnerId", "Period")
+                        .HasDatabaseName("ix_meter_readings_owner_id_period");
+
+                    b.HasIndex("RoomId", "Period", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_meter_readings_room_id_period_kind");
+
+                    b.ToTable("meter_readings", null, t =>
+                        {
+                            t.HasComment("Chỉ số một đồng hồ của một phòng trong một kỳ.");
+                        });
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.PricingConfig", b =>
                 {
                     b.Property<Guid>("Id")
@@ -946,6 +1038,25 @@ namespace SoTro.Infrastructure.Data.Migrations
                     b.Navigation("Room");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.MeterReading", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_meter_readings_users_owner_id");
+
+                    b.HasOne("SoTro.Domain.Entities.Room", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_meter_readings_rooms_room_id");
+
+                    b.Navigation("Room");
                 });
 
             modelBuilder.Entity("SoTro.Domain.Entities.PricingConfig", b =>

@@ -32,6 +32,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
     public DbSet<TariffSchedule> TariffSchedules => Set<TariffSchedule>();
     public DbSet<TariffTier> TariffTiers => Set<TariffTier>();
 
+    // Chốt số
+    public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -45,6 +48,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
         modelBuilder.Entity<BankAccount>().HasQueryFilter(account => account.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<PricingConfig>().HasQueryFilter(config => config.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<ServiceFee>().HasQueryFilter(fee => fee.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<MeterReading>().HasQueryFilter(reading => reading.OwnerId == CurrentOwnerId);
 
         modelBuilder.ApplyXmlComments(); // Gọi cuối vì comment của enum phụ thuộc kiểu lưu.
     }

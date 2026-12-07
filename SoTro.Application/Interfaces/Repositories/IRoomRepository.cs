@@ -11,6 +11,9 @@ public interface IRoomRepository : IRepository<Room>
     /// <summary>Phòng của một nhà, kèm đợt thuê đang hoạt động, xếp theo tầng rồi số phòng.</summary>
     Task<List<Room>> ListByPropertyAsync(Guid propertyId, CancellationToken ct);
 
+    /// <summary>Mọi phòng của nhà, kèm các đợt thuê có ngày nằm trong khoảng from đến to.</summary>
+    Task<List<Room>> ListWithLeasesBetweenAsync(Guid propertyId, DateOnly from, DateOnly to, CancellationToken ct);
+
     /// <summary>Số hoặc tên các phòng đã có trong nhà.</summary>
     Task<List<string>> ListCodesAsync(Guid propertyId, CancellationToken ct);
 

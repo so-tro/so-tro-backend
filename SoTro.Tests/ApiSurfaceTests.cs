@@ -1,0 +1,69 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc.ActionConstraints;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using SoTro.Api.Controllers;
+
+namespace SoTro.Tests;
+
+/// <summary>
+/// Chốt danh sách API và quyền truy cập. Controller kế thừa base nên rất dễ vô tình mở thêm API;
+/// thêm hoặc bớt API có chủ ý thì sửa danh sách ở đây.
+/// </summary>
+public class ApiSurfaceTests
+{
+    // Mọi API nghiệp vụ, đều chỉ dành cho chủ trọ.
+    private static readonly string[] OwnerEndpoints =
+    [
+        "DELETE api/v1/bank-accounts/{id:guid}",
+        "DELETE api/v1/rooms/{id:guid}",
+        "DELETE api/v1/service-fees/{id:guid}",
+        "GET api/v1/bank-accounts",
+        "GET api/v1/properties",
+        "GET api/v1/properties/{id:guid}",
+        "GET api/v1/properties/{propertyId:guid}/readings",
+        "GET api/v1/properties/{propertyId:guid}/rooms",
+        "GET api/v1/properties/{propertyId:guid}/service-fees",
+        "GET api/v1/properties/{propertyId:guid}/tariffs",
+        "POST api/v1/bank-accounts",
+        "POST api/v1/properties",
+        "POST api/v1/properties/{propertyId:guid}/rooms",
+        "POST api/v1/properties/{propertyId:guid}/rooms/bulk",
+        "POST api/v1/properties/{propertyId:guid}/service-fees",
+        "POST api/v1/rooms/{id:guid}/tenants",
+        "POST api/v1/tenants/{id:guid}/checkout",
+        "PUT api/v1/bank-accounts/{id:guid}",
+        "PUT api/v1/properties/{id:guid}",
+        "PUT api/v1/properties/{propertyId:guid}/readings",
+        "PUT api/v1/properties/{propertyId:guid}/tariffs",
+        "PUT api/v1/rooms/{id:guid}",
+        "PUT api/v1/service-fees/{id:guid}",
+        "PUT api/v1/tenants/{id:guid}",
+    ];
+
+    [Fact]
+    public void Business_endpoints_are_exactly_the_expected_ones_and_owner_only()
+    {
+        var actual = Endpoints().Where(e => !e.Route.Contains("api/v1/auth")).ToList();
+
+        Assert.Equal(OwnerEndpoints, actual.Select(e => e.Route).Order(StringComparer.Ordinal));
+        Assert.All(actual, e => Assert.Equal("Owner", e.Roles));
+    }
+
+    // Đọc bảng định tuyến mà MVC dựng ra, không cần chạy máy chủ hay database.
+    private static List<(string Route, string? Roles)> Endpoints()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddControllers().AddApplicationPart(typeof(PropertiesController).Assembly);
+        using var app = builder.Build();
+
+        return app.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items
+            .SelectMany(action => action.ActionConstraints!.OfType<HttpMethodActionConstraint>()
+                .SelectMany(constraint => constraint.HttpMethods)
+                .Select(method => (
+                    $"{method} {action.AttributeRouteInfo!.Template}",
+                    action.EndpointMetadata.OfType<AuthorizeAttribute>().FirstOrDefault()?.Roles)))
+            .ToList();
+    }
+}

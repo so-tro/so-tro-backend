@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SoTro.Api\SoTro.Api.csproj" />
     <ProjectReference Include="..\SoTro.Infrastructure\SoTro.Infrastructure.csproj" />
     <ProjectReference Include="..\SoTro.Application\SoTro.Application.csproj" />
   </ItemGroup>

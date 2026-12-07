@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<IBankAccountService, BankAccountService>();
         services.AddScoped<IServiceFeeService, ServiceFeeService>();
         services.AddScoped<IPricingService, PricingService>();
+        services.AddScoped<IReadingService, ReadingService>();
         return services;
     }
 }

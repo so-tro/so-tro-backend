@@ -21,10 +21,25 @@ public class RoomRepository(AppDbContext db) : BaseRepository<Room>(db), IRoomRe
         var list = await Query.AsNoTracking()
             .Where(room => room.PropertyId == propertyId)
             .ToListAsync(ct);
-
-        // Xếp theo độ dài trước để "2" đứng trước "10".
-        return list.OrderBy(room => room.Floor).ThenBy(room => room.Code.Length).ThenBy(room => room.Code).ToList();
+        return Sort(list);
     }
+
+    // Không dùng Query vì cần cả đợt thuê đã kết thúc.
+    public async Task<List<Room>> ListWithLeasesBetweenAsync(
+        Guid propertyId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var list = await Db.Rooms.AsNoTracking()
+            .Include(room => room.Leases.Where(
+                lease => lease.StartDate <= to && (lease.EndDate == null || lease.EndDate >= from)))
+            .ThenInclude(lease => lease.Tenant)
+            .Where(room => room.PropertyId == propertyId)
+            .ToListAsync(ct);
+        return Sort(list);
+    }
+
+    // Xếp theo tầng, rồi theo độ dài số phòng trước để "2" đứng trước "10".
+    private static List<Room> Sort(List<Room> list) =>
+        list.OrderBy(room => room.Floor).ThenBy(room => room.Code.Length).ThenBy(room => room.Code).ToList();
 
     public Task<List<string>> ListCodesAsync(Guid propertyId, CancellationToken ct) =>
         Db.Rooms.Where(room => room.PropertyId == propertyId).Select(room => room.Code).ToListAsync(ct);

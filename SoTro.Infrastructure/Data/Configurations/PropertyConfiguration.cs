@@ -18,6 +18,10 @@ public class PropertyConfiguration : IEntityTypeConfiguration<Property>
         // Index bắt đầu bằng OwnerId nên dùng được luôn cho truy vấn theo chủ trọ.
         builder.HasIndex(property => new { property.OwnerId, property.Name }).IsUnique();
 
+        builder.HasOne(property => property.BankAccount)
+            .WithMany()
+            .HasForeignKey(property => property.BankAccountId);
+
         builder.HasOne(property => property.Owner)
             .WithMany()
             .HasForeignKey(property => property.OwnerId);

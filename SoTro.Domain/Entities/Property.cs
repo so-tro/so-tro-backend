@@ -23,6 +23,12 @@ public class Property : AuditableEntity, IEntity
     /// <summary>Số nhà, ngõ, đường.</summary>
     public string AddressLine { get; set; } = null!;
 
+    /// <summary>Tài khoản nhận tiền của nhà này. Null là chưa chọn.</summary>
+    public Guid? BankAccountId { get; set; }
+
+    /// <summary>Tài khoản nhận tiền của nhà này.</summary>
+    public BankAccount? BankAccount { get; set; }
+
     /// <summary>Chủ trọ sở hữu.</summary>
     public User Owner { get; set; } = null!;
 }

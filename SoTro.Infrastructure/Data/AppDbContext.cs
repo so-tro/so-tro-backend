@@ -25,6 +25,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Lease> Leases => Set<Lease>();
 
+    // Giá và nhận tiền
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<PricingConfig> PricingConfigs => Set<PricingConfig>();
+    public DbSet<ServiceFee> ServiceFees => Set<ServiceFee>();
+    public DbSet<TariffSchedule> TariffSchedules => Set<TariffSchedule>();
+    public DbSet<TariffTier> TariffTiers => Set<TariffTier>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -35,6 +42,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
         modelBuilder.Entity<Room>().HasQueryFilter(room => room.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<Tenant>().HasQueryFilter(tenant => tenant.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<Lease>().HasQueryFilter(lease => lease.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<BankAccount>().HasQueryFilter(account => account.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<PricingConfig>().HasQueryFilter(config => config.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<ServiceFee>().HasQueryFilter(fee => fee.OwnerId == CurrentOwnerId);
 
         modelBuilder.ApplyXmlComments(); // Gọi cuối vì comment của enum phụ thuộc kiểu lưu.
     }

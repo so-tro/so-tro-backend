@@ -19,10 +19,9 @@ public class IdentityPasswordHasher : IPasswordHasher
     private static readonly PasswordHasher<object> Hasher = new();
     private static readonly Lazy<string> DummyHash = new(() => Hasher.HashPassword(null!, "dummy-password-1"));
 
-    /// <inheritdoc/>
     public string Hash(string password) => Hasher.HashPassword(null!, password);
 
-    /// <inheritdoc/>
+    // Không có hash thì vẫn băm với hash giả, để thời gian phản hồi không lộ tài khoản.
     public bool Verify(string? hash, string password)
     {
         if (hash is null)
@@ -39,7 +38,7 @@ public class TokenService(IOptions<JwtOptions> options) : ITokenService
 {
     private readonly JwtOptions _options = options.Value;
 
-    /// <inheritdoc/>
+    // JWT chỉ chứa Id và vai trò, ký bằng HMAC-SHA256.
     public (string Token, DateTimeOffset ExpiresAt) CreateAccessToken(User user, DateTimeOffset now)
     {
         var expires = now.AddMinutes(_options.AccessTokenMinutes);
@@ -62,17 +61,17 @@ public class TokenService(IOptions<JwtOptions> options) : ITokenService
         return (new JsonWebTokenHandler().CreateToken(descriptor), expires);
     }
 
-    /// <inheritdoc/>
+    // 32 byte ngẫu nhiên, dạng an toàn để đặt trong URL.
     public string GenerateToken() => Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
 
-    /// <inheritdoc/>
+    // SHA-256: database chỉ lưu bản băm của token.
     public string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }
 
 /// <summary>Chưa gửi email thật: ghi nội dung ra log để dùng khi phát triển. Thay bằng SMTP trước khi chạy production.</summary>
 public class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
 {
-    /// <inheritdoc/>
+    // Chỉ ghi log, chưa gửi thật.
     public Task SendAsync(string to, string subject, string htmlBody, CancellationToken ct)
     {
         logger.LogInformation("[EMAIL] To: {To} | {Subject}\n{Body}", to, subject, htmlBody);
@@ -83,7 +82,7 @@ public class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSend
 /// <summary>Kiểm tra Google ID token bằng thư viện của Google.</summary>
 public class GoogleTokenVerifier(IOptions<AuthOptions> options) : IGoogleTokenVerifier
 {
-    /// <inheritdoc/>
+    // Trả null nếu chưa cấu hình Client ID hoặc token không hợp lệ.
     public async Task<GoogleIdentity?> VerifyAsync(string idToken, CancellationToken ct)
     {
         var clientId = options.Value.GoogleClientId;

@@ -31,7 +31,7 @@ public partial class AuthService(
     [GeneratedRegex(@"^(\+84|0)\d{9,10}$")]
     private static partial Regex PhoneRegex();
 
-    /// <inheritdoc/>
+    // Tạo tài khoản ở trạng thái chờ xác thực rồi gửi email.
     public async Task RegisterAsync(RegisterRequest request, CancellationToken ct)
     {
         var emailAddress = NormalizeEmail(request.Email);
@@ -62,7 +62,7 @@ public partial class AuthService(
         await SendVerificationAsync(user, now, ct);
     }
 
-    /// <inheritdoc/>
+    // Kiểm tra mật khẩu, khóa tạm khi sai nhiều lần, rồi cấp phiên.
     public async Task<AuthSession> LoginAsync(LoginRequest request, IPAddress? ip, CancellationToken ct)
     {
         var login = request.Login.Trim();
@@ -98,7 +98,7 @@ public partial class AuthService(
         return await IssueSessionAsync(user, now, ip, ct);
     }
 
-    /// <inheritdoc/>
+    // Đăng nhập bằng Google: tạo tài khoản mới hoặc liên kết vào tài khoản cùng email.
     public async Task<AuthSession> GoogleLoginAsync(
         GoogleLoginRequest request, IPAddress? ip, CancellationToken ct)
     {
@@ -159,7 +159,7 @@ public partial class AuthService(
         return await IssueSessionAsync(user, now, ip, ct);
     }
 
-    /// <inheritdoc/>
+    // Đổi refresh token lấy phiên mới. Token đã xoay mà bị dùng lại thì thu hồi mọi phiên.
     public async Task<AuthSession> RefreshAsync(string? refreshToken, IPAddress? ip, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(refreshToken)) throw InvalidRefresh();
@@ -184,7 +184,7 @@ public partial class AuthService(
         return session;
     }
 
-    /// <inheritdoc/>
+    // Chỉ thu hồi token hiện tại. Token lạ hoặc đã thu hồi thì bỏ qua.
     public async Task LogoutAsync(string? refreshToken, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(refreshToken)) return;
@@ -194,7 +194,7 @@ public partial class AuthService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    /// <inheritdoc/>
+    // Kích hoạt tài khoản bằng mã dùng một lần trong email.
     public async Task VerifyEmailAsync(string token, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
@@ -207,7 +207,7 @@ public partial class AuthService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    /// <inheritdoc/>
+    // Im lặng khi email không tồn tại hoặc đang trong thời gian chờ, để không lộ tài khoản.
     public async Task ResendVerificationAsync(string emailAddress, CancellationToken ct)
     {
         var user = await users.GetByEmailAsync(NormalizeEmail(emailAddress), ct);
@@ -220,7 +220,7 @@ public partial class AuthService(
         await SendVerificationAsync(user, now, ct);
     }
 
-    /// <inheritdoc/>
+    // Gửi link đặt lại mật khẩu. Không báo lỗi khi email không tồn tại, để không lộ tài khoản.
     public async Task ForgotPasswordAsync(string emailAddress, CancellationToken ct)
     {
         var user = await users.GetByEmailAsync(NormalizeEmail(emailAddress), ct);
@@ -249,7 +249,7 @@ public partial class AuthService(
             "<p>Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>", ct);
     }
 
-    /// <inheritdoc/>
+    // Đặt mật khẩu mới bằng mã trong email và thu hồi mọi phiên.
     public async Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct)
     {
         ValidatePassword(request.NewPassword, "newPassword");
@@ -269,7 +269,7 @@ public partial class AuthService(
         await refreshTokens.RevokeAllActiveAsync(user.Id, now, ct);
     }
 
-    /// <inheritdoc/>
+    // Đổi mật khẩu, thu hồi mọi phiên rồi cấp phiên mới cho thiết bị này.
     public async Task<AuthSession> ChangePasswordAsync(
         Guid userId, ChangePasswordRequest request, IPAddress? ip, CancellationToken ct)
     {
@@ -289,7 +289,7 @@ public partial class AuthService(
         return await IssueSessionAsync(user, now, ip, ct);
     }
 
-    /// <inheritdoc/>
+    // Thông tin tài khoản của phiên hiện tại.
     public async Task<UserDto> GetCurrentUserAsync(Guid userId, CancellationToken ct)
     {
         var user = await users.GetByIdAsync(userId, ct)

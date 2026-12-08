@@ -11,6 +11,9 @@ public interface IInvoiceService
     /// <summary>Tạo nháp cho phòng đủ số và tính lại các nháp đang có.</summary>
     Task<InvoiceListDto> GenerateAsync(Guid propertyId, DateOnly period, CancellationToken ct);
 
+    /// <summary>Tạo hoặc cập nhật nháp của riêng một phòng. Null khi phòng chưa tính được tiền.</summary>
+    Task<Guid?> GenerateForRoomAsync(Guid propertyId, Guid roomId, DateOnly period, CancellationToken ct);
+
     /// <summary>Phát hành mọi nháp của kỳ. Có nháp lệch số liệu thì không phát hành cái nào.</summary>
     Task<InvoiceListDto> IssueAllAsync(Guid propertyId, DateOnly period, CancellationToken ct);
 

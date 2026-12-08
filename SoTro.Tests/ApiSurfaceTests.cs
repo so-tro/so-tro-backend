@@ -45,6 +45,7 @@ public class ApiSurfaceTests
         "POST api/v1/properties/{propertyId:guid}/service-fees",
         "POST api/v1/rooms/{id:guid}/tenants",
         "POST api/v1/tenants/{id:guid}/checkout",
+        "POST api/v1/tenants/{id:guid}/checkout/preview",
         "PUT api/v1/bank-accounts/{id:guid}",
         "PUT api/v1/properties/{id:guid}",
         "PUT api/v1/properties/{propertyId:guid}/readings",

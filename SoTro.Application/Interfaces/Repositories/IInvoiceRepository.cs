@@ -5,6 +5,15 @@ namespace SoTro.Application.Interfaces.Repositories;
 /// <summary>Truy vấn hóa đơn.</summary>
 public interface IInvoiceRepository
 {
+    /// <summary>Mọi hóa đơn đang phát hành của nhà, kèm các dòng và lần thu, để sửa được.</summary>
+    Task<List<Invoice>> ListIssuedInvoicesAsync(Guid propertyId, CancellationToken ct);
+
+    /// <summary>Kỳ của một hóa đơn, không lọc theo chủ trọ vì trang công khai cũng dùng.</summary>
+    Task<DateOnly?> GetPeriodAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Thêm một lần thu (chưa lưu).</summary>
+    void AddPayment(Payment payment);
+
     /// <summary>Hóa đơn của nhà trong kỳ, kèm các dòng, để sửa được.</summary>
     Task<List<Invoice>> ListAsync(Guid propertyId, DateOnly period, CancellationToken ct);
 

@@ -119,6 +119,11 @@ namespace SoTro.Infrastructure.Data.Migrations
                         .HasColumnName("bank_name")
                         .HasComment("Tên ngân hàng.");
 
+                    b.Property<Guid?>("CarriedToInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("carried_to_invoice_id")
+                        .HasComment("Hóa đơn đã nhận số còn lại của hóa đơn này. Khác null thì không thu ở đây nữa.");
+
                     b.Property<string>("Code")
                         .HasMaxLength(25)
                         .HasColumnType("character varying(25)")
@@ -139,6 +144,11 @@ namespace SoTro.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("issued_at")
                         .HasComment("Lúc phát hành.");
+
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lease_id")
+                        .HasComment("Đợt thuê chịu hóa đơn này. Nợ đi theo đợt thuê, không theo phòng.");
 
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
@@ -217,9 +227,15 @@ namespace SoTro.Infrastructure.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_invoices");
 
+                    b.HasIndex("CarriedToInvoiceId")
+                        .HasDatabaseName("ix_invoices_carried_to_invoice_id");
+
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasDatabaseName("ix_invoices_code");
+
+                    b.HasIndex("LeaseId")
+                        .HasDatabaseName("ix_invoices_lease_id");
 
                     b.HasIndex("PropertyId")
                         .HasDatabaseName("ix_invoices_property_id");
@@ -265,7 +281,7 @@ namespace SoTro.Infrastructure.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("kind")
-                        .HasComment("Loại dòng. Giá trị: Rent = Tiền phòng; Electricity = Tiền điện và VAT điện; Water = Tiền nước; Service = Phí dịch vụ; Adjustment = Khoản thêm tay, âm là giảm trừ.");
+                        .HasComment("Loại dòng. Giá trị: Rent = Tiền phòng; Electricity = Tiền điện và VAT điện; Water = Tiền nước; Service = Phí dịch vụ; Adjustment = Khoản thêm tay, âm là giảm trừ; CarryOver = Nợ hoặc tiền trả dư chuyển từ kỳ trước.");
 
                     b.Property<int>("LineNo")
                         .HasColumnType("integer")
@@ -506,6 +522,83 @@ namespace SoTro.Infrastructure.Data.Migrations
                     b.ToTable("meter_readings", null, t =>
                         {
                             t.HasComment("Chỉ số một đồng hồ của một phòng trong một kỳ.");
+                        });
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount")
+                        .HasComment("Số tiền đã nhận (đồng), luôn dương.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invoice_id")
+                        .HasComment("Hóa đơn được trả.");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("method")
+                        .HasComment("Hình thức trả. Giá trị: Cash = Tiền mặt; BankTransfer = Chuyển khoản.");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note")
+                        .HasComment("Ghi chú.");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id")
+                        .HasComment("Chủ trọ sở hữu.");
+
+                    b.Property<DateOnly>("PaidOn")
+                        .HasColumnType("date")
+                        .HasColumnName("paid_on")
+                        .HasComment("Ngày khách trả.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("void_reason")
+                        .HasComment("Lý do hủy.");
+
+                    b.Property<DateTimeOffset?>("VoidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voided_at")
+                        .HasComment("Lúc hủy. Khác null thì không tính vào số đã thu.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payments");
+
+                    b.HasIndex("InvoiceId")
+                        .HasDatabaseName("ix_payments_invoice_id");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_payments_owner_id");
+
+                    b.ToTable("payments", null, t =>
+                        {
+                            t.HasComment("Một lần thu tiền của hóa đơn. Không sửa, không xóa; ghi sai thì hủy và ghi lại.");
                         });
                 });
 
@@ -1250,6 +1343,18 @@ namespace SoTro.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("SoTro.Domain.Entities.Invoice", b =>
                 {
+                    b.HasOne("SoTro.Domain.Entities.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("CarriedToInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_invoices_invoices_carried_to_invoice_id");
+
+                    b.HasOne("SoTro.Domain.Entities.Lease", null)
+                        .WithMany()
+                        .HasForeignKey("LeaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_invoices_leases_lease_id");
+
                     b.HasOne("SoTro.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
@@ -1334,6 +1439,23 @@ namespace SoTro.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_meter_readings_rooms_room_id");
 
                     b.Navigation("Room");
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.Payment", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.Invoice", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_invoices_invoice_id");
+
+                    b.HasOne("SoTro.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_users_owner_id");
                 });
 
             modelBuilder.Entity("SoTro.Domain.Entities.PricingConfig", b =>
@@ -1468,6 +1590,8 @@ namespace SoTro.Infrastructure.Data.Migrations
             modelBuilder.Entity("SoTro.Domain.Entities.Invoice", b =>
                 {
                     b.Navigation("Lines");
+
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("SoTro.Domain.Entities.Room", b =>

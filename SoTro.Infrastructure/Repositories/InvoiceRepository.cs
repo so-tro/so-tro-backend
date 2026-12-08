@@ -11,7 +11,19 @@ public class InvoiceRepository(AppDbContext db) : IInvoiceRepository
 {
     // ---- Đọc ----
 
-    private IQueryable<Invoice> WithLines => db.Invoices.Include(invoice => invoice.Lines);
+    private IQueryable<Invoice> WithLines =>
+        db.Invoices.Include(invoice => invoice.Lines).Include(invoice => invoice.Payments);
+
+    public Task<List<Invoice>> ListIssuedInvoicesAsync(Guid propertyId, CancellationToken ct) =>
+        WithLines.Where(invoice => invoice.PropertyId == propertyId && invoice.Status == InvoiceStatus.Issued)
+            .ToListAsync(ct);
+
+    public Task<DateOnly?> GetPeriodAsync(Guid id, CancellationToken ct) =>
+        db.Invoices.IgnoreQueryFilters().Where(invoice => invoice.Id == id)
+            .Select(invoice => (DateOnly?)invoice.Period)
+            .FirstOrDefaultAsync(ct);
+
+    public void AddPayment(Payment payment) => db.Payments.Add(payment);
 
     public Task<List<Invoice>> ListAsync(Guid propertyId, DateOnly period, CancellationToken ct) =>
         WithLines.Where(invoice => invoice.PropertyId == propertyId && invoice.Period == period).ToListAsync(ct);

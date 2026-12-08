@@ -48,19 +48,20 @@ public class InvoiceService(
 
         var config = (await pricing.GetEffectiveAsync(propertyId, month, ct))!;
         var list = await invoices.ListAsync(propertyId, month, ct);
+        var issued = await invoices.ListIssuedInvoicesAsync(propertyId, ct);
 
         foreach (var row in sheet.Rooms.Where(row => row.Bill is not null))
         {
             var active = list.FirstOrDefault(item => item.RoomId == row.RoomId && item.Status != InvoiceStatus.Void);
             if (active is null)
             {
-                var invoice = NewDraft(property, month, row, config.RoundToThousand);
+                var invoice = NewDraft(property, month, row, config.RoundToThousand, issued);
                 invoices.Add(invoice);
                 list.Add(invoice);
             }
             else if (active.Status == InvoiceStatus.Draft)
             {
-                Refresh(active, row, config.RoundToThousand);
+                Refresh(active, row, config.RoundToThousand, issued);
             }
         }
 
@@ -101,6 +102,15 @@ public class InvoiceService(
         var invoice = await FindAsync(id, ct);
         if (invoice.Status != InvoiceStatus.Issued)
             throw Conflict("invoice_not_issued", "Chỉ hủy được hóa đơn đã phát hành.");
+        if (invoice.CarriedToInvoiceId is not null)
+            throw Conflict("invoice_carried", "Số còn lại đã chuyển sang hóa đơn kỳ sau. Hủy hóa đơn đó trước.");
+        if (invoice.PaidAmount > 0)
+            throw Conflict("invoice_has_payments", "Hóa đơn đã thu tiền. Hủy các lần thu trước.");
+
+        // Trả nợ cũ về lại các hóa đơn đã dồn vào đây.
+        var issued = await invoices.ListIssuedInvoicesAsync(invoice.PropertyId, ct);
+        foreach (var source in issued.Where(item => item.CarriedToInvoiceId == invoice.Id))
+            source.CarriedToInvoiceId = null;
 
         invoice.Status = InvoiceStatus.Void;
         invoice.VoidReason = request.Reason.Trim();
@@ -125,7 +135,7 @@ public class InvoiceService(
             Amount = request.Amount,
         });
         invoice.UpdateTotal();
-        if (invoice.Total < 0) throw Invalid("total_negative", "Giảm trừ lớn hơn số tiền của hóa đơn.");
+        if (invoice.Charges < 0) throw Invalid("total_negative", "Giảm trừ lớn hơn số tiền của hóa đơn.");
 
         await unitOfWork.SaveChangesAsync(ct);
         return await ToDtoAsync(invoice, ct);
@@ -157,16 +167,20 @@ public class InvoiceService(
         var invoice = await invoices.GetByTokenAsync(token, ct) ?? throw NotFound();
         return new PublicInvoiceDto(
             invoice.Period, invoice.Status, invoice.PropertyName!, invoice.RoomCode, invoice.TenantName,
-            invoice.Code!, invoice.DueDate!.Value, invoice.Total, Payment(invoice), Lines(invoice));
+            invoice.Code!, invoice.DueDate!.Value, invoice.Total, Payment(invoice), Lines(invoice),
+            invoice.PaidAmount, invoice.Remaining, await CarriedPeriodAsync(invoice, ct));
     }
 
     // ---- Phát hành ----
 
-    // Khóa nội dung, chụp lại tên nhà và tài khoản, cấp mã và link.
+    // Khóa nội dung, chụp lại tên nhà và tài khoản, cấp mã và link, nhận nợ cũ.
     private async Task IssueCoreAsync(
         Property property, ReadingSheetDto sheet, IReadOnlyList<Invoice> drafts, CancellationToken ct)
     {
-        var outdated = drafts.Where(draft => IsOutdated(draft, sheet)).Select(draft => draft.RoomCode).ToList();
+        var issued = await invoices.ListIssuedInvoicesAsync(property.Id, ct);
+        var outdated = drafts.Where(draft => IsOutdated(draft, sheet, issued))
+            .Select(draft => draft.RoomCode)
+            .ToList();
         if (outdated.Count > 0)
             throw Conflict("draft_outdated",
                 $"Số liệu phòng {string.Join(", ", outdated)} đã thay đổi. Bấm cập nhật nháp rồi xem lại.");
@@ -181,6 +195,9 @@ public class InvoiceService(
             string code;
             do code = NewCode(invoice);
             while (!used.Add(code) || await invoices.CodeExistsAsync(code, ct));
+
+            foreach (var source in Debts.Sources(issued, invoice.LeaseId, invoice.Period))
+                source.CarriedToInvoiceId = invoice.Id;
 
             invoice.Status = InvoiceStatus.Issued;
             invoice.Code = code;
@@ -214,8 +231,15 @@ public class InvoiceService(
 
     // ---- Dòng tiền ----
 
-    // Các dòng tính từ số liệu hiện tại của phòng.
-    private static List<InvoiceLine> AutoLines(ReadingRowDto row) => row.Bill!.Lines.Select(line => new InvoiceLine
+    // Các dòng hệ thống tự tính: tiền kỳ này từ số liệu hiện tại, rồi nợ cũ nếu có.
+    private static List<InvoiceLine> AutoLines(ReadingRowDto row, DateOnly period, IReadOnlyList<Invoice> issued)
+    {
+        var lines = ChargeLines(row);
+        if (Debts.CarryLine(Debts.Sources(issued, row.LeaseId, period)) is { } carry) lines.Add(carry);
+        return lines;
+    }
+
+    private static List<InvoiceLine> ChargeLines(ReadingRowDto row) => row.Bill!.Lines.Select(line => new InvoiceLine
     {
         Kind = line.Kind,
         Name = line.Name,
@@ -235,7 +259,8 @@ public class InvoiceService(
         $"Số cũ {meter.PreviousValue:0.#} · số mới {meter.CurrentValue:0.#}"
         + (meter.OldMeterFinal is null ? "" : " · đã thay đồng hồ");
 
-    private static Invoice NewDraft(Property property, DateOnly month, ReadingRowDto row, bool roundToThousand)
+    private static Invoice NewDraft(
+        Property property, DateOnly month, ReadingRowDto row, bool roundToThousand, IReadOnlyList<Invoice> issued)
     {
         var invoice = new Invoice
         {
@@ -248,7 +273,7 @@ public class InvoiceService(
         Fill(invoice, row, roundToThousand);
 
         var number = 0;
-        foreach (var line in AutoLines(row))
+        foreach (var line in AutoLines(row, month, issued))
         {
             Attach(line, invoice, ++number);
             invoice.Lines.Add(line);
@@ -258,7 +283,7 @@ public class InvoiceService(
     }
 
     // Thay các dòng tự tính, đánh số lại để khoản thêm tay nằm cuối.
-    private void Refresh(Invoice invoice, ReadingRowDto row, bool roundToThousand)
+    private void Refresh(Invoice invoice, ReadingRowDto row, bool roundToThousand, IReadOnlyList<Invoice> issued)
     {
         Fill(invoice, row, roundToThousand);
         foreach (var line in invoice.Lines.Where(line => line.Kind != BillLineKind.Adjustment).ToList())
@@ -266,7 +291,7 @@ public class InvoiceService(
 
         var manual = invoice.Lines.OrderBy(line => line.LineNo).ToList();
         var number = 0;
-        foreach (var line in AutoLines(row))
+        foreach (var line in AutoLines(row, invoice.Period, issued))
         {
             Attach(line, invoice, ++number);
             invoices.AddLine(line);
@@ -277,6 +302,7 @@ public class InvoiceService(
 
     private static void Fill(Invoice invoice, ReadingRowDto row, bool roundToThousand)
     {
+        invoice.LeaseId = row.LeaseId;
         invoice.RoomCode = row.RoomCode;
         invoice.TenantName = row.TenantName ?? "";
         invoice.RoundToThousand = roundToThousand;
@@ -289,18 +315,19 @@ public class InvoiceService(
         line.LineNo = number;
     }
 
-    // Nháp lệch khi các dòng tự tính khác với tính lại từ số liệu hiện tại.
-    private static bool IsOutdated(Invoice invoice, ReadingSheetDto sheet)
+    // Nháp lệch khi các dòng tự tính khác với tính lại từ số liệu và công nợ hiện tại.
+    private static bool IsOutdated(Invoice invoice, ReadingSheetDto sheet, IReadOnlyList<Invoice> issued)
     {
         if (invoice.Status != InvoiceStatus.Draft) return false;
         var row = sheet.Rooms.FirstOrDefault(item => item.RoomId == invoice.RoomId);
-        if (row?.Bill is null || (row.TenantName ?? "") != invoice.TenantName) return true;
+        if (row?.Bill is null || row.LeaseId != invoice.LeaseId || (row.TenantName ?? "") != invoice.TenantName)
+            return true;
 
         static (BillLineKind, string, decimal, long?, long, string?) Key(InvoiceLine line) =>
             (line.Kind, line.Name, line.Quantity, line.UnitPrice, line.Amount, line.Note);
 
         var saved = invoice.Lines.Where(line => line.Kind != BillLineKind.Adjustment).OrderBy(line => line.LineNo);
-        return !saved.Select(Key).SequenceEqual(AutoLines(row).Select(Key));
+        return !saved.Select(Key).SequenceEqual(AutoLines(row, invoice.Period, issued).Select(Key));
     }
 
     // ---- Đổi sang DTO ----
@@ -311,13 +338,15 @@ public class InvoiceService(
         var config = await pricing.GetEffectiveAsync(property.Id, sheet.Period, ct);
         var today = Today;
         var billed = list.Where(item => item.Status != InvoiceStatus.Void).Select(item => item.RoomId).ToHashSet();
+        var issued = await invoices.ListIssuedInvoicesAsync(property.Id, ct);
 
         var items = list
             .OrderBy(item => item.Status == InvoiceStatus.Void)
             .ThenBy(item => item.RoomCode.Length).ThenBy(item => item.RoomCode)
             .Select(item => new InvoiceSummaryDto(
                 item.Id, item.RoomCode, item.TenantName, item.Status, item.Total, item.Code, item.DueDate,
-                IsOverdue(item, today), IsOutdated(item, sheet)))
+                IsOverdue(item, today), IsOutdated(item, sheet, issued), item.PaidAmount, item.Remaining,
+                item.CarriedToInvoiceId is not null))
             .ToList();
 
         return new InvoiceListDto(
@@ -333,19 +362,32 @@ public class InvoiceService(
     private async Task<InvoiceDto> ToDtoAsync(Invoice invoice, CancellationToken ct)
     {
         var outdated = invoice.Status == InvoiceStatus.Draft
-            && IsOutdated(invoice, await readings.GetSheetAsync(invoice.PropertyId, invoice.Period, ct));
+            && IsOutdated(invoice, await readings.GetSheetAsync(invoice.PropertyId, invoice.Period, ct),
+                await invoices.ListIssuedInvoicesAsync(invoice.PropertyId, ct));
 
         return new InvoiceDto(
             invoice.Id, invoice.Period, invoice.Status, invoice.RoomCode, invoice.TenantName, invoice.PropertyName,
             invoice.Total, invoice.Code, invoice.PublicToken, invoice.DueDate, IsOverdue(invoice, Today), outdated,
-            invoice.VoidReason, Payment(invoice), Lines(invoice));
+            invoice.VoidReason, Payment(invoice), Lines(invoice),
+            invoice.PaidAmount, invoice.Remaining, invoice.CarriedToInvoiceId, await CarriedPeriodAsync(invoice, ct),
+            invoice.Payments.OrderBy(payment => payment.PaidOn).ThenBy(payment => payment.CreatedAt)
+                .Select(payment => new PaymentDto(payment.Id, payment.Amount, payment.Method, payment.PaidOn,
+                    payment.Note, payment.VoidedAt is not null, payment.VoidReason))
+                .ToList());
     }
 
-    // Chỉ hóa đơn còn hiệu lực, có tài khoản và còn tiền phải trả mới có QR.
+    private async Task<DateOnly?> CarriedPeriodAsync(Invoice invoice, CancellationToken ct) =>
+        invoice.CarriedToInvoiceId is { } id ? await invoices.GetPeriodAsync(id, ct) : null;
+
+    // QR mang số còn lại; không có khi đã trả đủ, đã chuyển nợ sang kỳ sau hoặc chưa chọn tài khoản.
     private static PaymentInfoDto? Payment(Invoice invoice) =>
-        invoice is { Status: InvoiceStatus.Issued, BankBin: { } bin, AccountNumber: { } number, Total: > 0 }
+        invoice is
+        {
+            Status: InvoiceStatus.Issued, CarriedToInvoiceId: null,
+            BankBin: { } bin, AccountNumber: { } number, Remaining: > 0,
+        }
             ? new PaymentInfoDto(invoice.BankName!, number, invoice.AccountName!, invoice.Code!,
-                VietQr.ImageUrl(bin, number, invoice.Total, invoice.Code!, invoice.AccountName!))
+                VietQr.ImageUrl(bin, number, invoice.Remaining, invoice.Code!, invoice.AccountName!))
             : null;
 
     private static List<InvoiceLineDto> Lines(Invoice invoice) => invoice.Lines
@@ -355,7 +397,8 @@ public class InvoiceService(
         .ToList();
 
     private static bool IsOverdue(Invoice invoice, DateOnly today) =>
-        invoice.Status == InvoiceStatus.Issued && invoice.DueDate < today;
+        invoice is { Status: InvoiceStatus.Issued, CarriedToInvoiceId: null, Remaining: > 0 }
+        && invoice.DueDate < today;
 
     // ---- Hỗ trợ ----
 

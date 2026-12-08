@@ -56,9 +56,12 @@ public record MeterDto(
     decimal? PreviousValue, bool PreviousFromLastPeriod, decimal? CurrentValue, decimal? Consumption,
     decimal? AverageConsumption, decimal? OldMeterFinal, decimal? NewMeterStart, string? Note);
 
-/// <summary>Một phòng trong bảng chốt số. Bill tính theo số đã lưu, null khi chưa tính được.</summary>
+/// <summary>
+/// Một phòng trong bảng chốt số. Bill tính theo số đã lưu, null khi chưa tính được.
+/// Locked: đã phát hành hóa đơn cho kỳ này nên không sửa được số.
+/// </summary>
 public record ReadingRowDto(
-    Guid RoomId, string RoomCode, string? TenantName, MeterDto Electricity, MeterDto Water, Bill? Bill);
+    Guid RoomId, string RoomCode, string? TenantName, MeterDto Electricity, MeterDto Water, Bill? Bill, bool Locked);
 
 /// <summary>
 /// Bảng chốt số của một nhà trong một kỳ. NeedsWater false là nhà không tính nước theo đồng hồ.

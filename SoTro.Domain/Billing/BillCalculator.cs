@@ -14,7 +14,7 @@ public record BillInput(
     decimal WaterCubicMeters);
 
 /// <summary>Một dòng tiền. UnitPrice null khi dòng không có một đơn giá chung, ví dụ điện bậc thang.</summary>
-public record BillLine(string Name, decimal Quantity, string Unit, long? UnitPrice, long Amount);
+public record BillLine(BillLineKind Kind, string Name, decimal Quantity, string Unit, long? UnitPrice, long Amount);
 
 /// <summary>Các dòng tiền và tổng phải trả.</summary>
 public record Bill(IReadOnlyList<BillLine> Lines, long Total);
@@ -27,7 +27,7 @@ public static class BillCalculator
 {
     public static Bill Calculate(BillInput input)
     {
-        var lines = new List<BillLine> { new("Tiền phòng", 1, "tháng", input.Rent, input.Rent) };
+        var lines = new List<BillLine> { new(BillLineKind.Rent, "Tiền phòng", 1, "tháng", input.Rent, input.Rent) };
 
         lines.AddRange(Electricity(input));
         lines.Add(Water(input));
@@ -63,11 +63,11 @@ public static class BillCalculator
             ? TieredAmount(input.ElectricityKwh, input.Tiers)
             : input.ElectricityKwh * pricing.ElectricityPrice);
 
-        yield return new(tiered ? "Tiền điện (bậc thang)" : "Tiền điện", input.ElectricityKwh, "kWh",
+        yield return new(BillLineKind.Electricity, tiered ? "Tiền điện (bậc thang)" : "Tiền điện", input.ElectricityKwh, "kWh",
             tiered ? null : pricing.ElectricityPrice, amount);
 
         if (pricing.VatPercent > 0)
-            yield return new($"VAT điện {pricing.VatPercent:0.##}%", 1, "lần", null,
+            yield return new(BillLineKind.Electricity, $"VAT điện {pricing.VatPercent:0.##}%", 1, "lần", null,
                 RoundDong(amount * pricing.VatPercent / 100));
     }
 
@@ -80,7 +80,7 @@ public static class BillCalculator
             WaterMode.PerPerson => (input.Occupants, "người"),
             _ => (1m, "phòng"),
         };
-        return new("Tiền nước", quantity, unit, pricing.WaterPrice, RoundDong(quantity * pricing.WaterPrice));
+        return new(BillLineKind.Water, "Tiền nước", quantity, unit, pricing.WaterPrice, RoundDong(quantity * pricing.WaterPrice));
     }
 
     // Phí gửi xe đang miễn phí vì chưa lưu số xe của phòng.
@@ -92,7 +92,7 @@ public static class BillCalculator
             FeeType.PerVehicle => (0, "xe"),
             _ => (1, "phòng"),
         };
-        return new(fee.Name, quantity, unit, fee.Amount, quantity * fee.Amount);
+        return new(BillLineKind.Service, fee.Name, quantity, unit, fee.Amount, quantity * fee.Amount);
     }
 
     // Làm tròn đến 1 đồng, đúng nửa thì làm tròn lên.

@@ -167,7 +167,7 @@ public sealed class ReadingTests : IDisposable
     {
         var db = Db(userId);
         return new ReadingService(new MeterReadingRepository(db), new RoomRepository(db),
-            new PropertyRepository(db), new PricingRepository(db), new ServiceFeeRepository(db), db, new FixedClock());
+            new PropertyRepository(db), new PricingRepository(db), new ServiceFeeRepository(db), new InvoiceRepository(db), db, new FixedClock());
     }
 
     private Task<ReadingSheetDto> Save(Guid userId, DateOnly period, ReadingInput input) =>

@@ -15,6 +15,7 @@ public class ReadingService(
     IPropertyRepository properties,
     IPricingRepository pricing,
     IServiceFeeRepository serviceFees,
+    IInvoiceRepository invoices,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IReadingService
 {
@@ -47,11 +48,13 @@ public class ReadingService(
         var all = await readings.ListByPropertyAsync(propertyId, ct);
         var roomsInPeriod = (await ListRoomsAsync(propertyId, month, all, ct)).ToDictionary(room => room.Id);
 
+        var issued = await invoices.ListIssuedAsync(propertyId, ct);
+
         foreach (var input in request.Readings)
         {
             if (!roomsInPeriod.TryGetValue(input.RoomId, out var room))
                 throw Invalid("room_not_in_period", $"Có phòng không thuê trong kỳ {month:MM/yyyy}.");
-            Apply(room, month, input, all);
+            Apply(room, month, input, all, issued);
         }
 
         await unitOfWork.SaveChangesAsync(ct);
@@ -59,8 +62,11 @@ public class ReadingService(
     }
 
     // Ghi một đồng hồ vào danh sách đang theo dõi, thêm mới nếu kỳ này chưa có.
-    private void Apply(Room room, DateOnly month, ReadingInput input, List<MeterReading> all)
+    private void Apply(
+        Room room, DateOnly month, ReadingInput input, List<MeterReading> all,
+        HashSet<(Guid RoomId, DateOnly Period)> issued)
     {
+        EnsureUnlocked(issued, room, month);
         var history = History(all, room.Id, input.Kind);
         var before = history.LastOrDefault(reading => reading.Period < month);
         var reading = history.FirstOrDefault(item => item.Period == month);
@@ -96,10 +102,20 @@ public class ReadingService(
         var after = history.FirstOrDefault(item => item.Period > month);
         if (after is null) return;
 
+        // Kỳ sau đổi theo, nên cũng không được đang khóa.
+        if (after.PreviousValue != reading.CurrentValue) EnsureUnlocked(issued, room, after.Period);
         after.PreviousValue = reading.CurrentValue;
         if (!after.TryCalculate())
             throw Invalid("reading_conflicts_next",
                 $"{label}: số này lớn hơn số đã chốt ở kỳ {after.Period:MM/yyyy}.");
+    }
+
+    private static void EnsureUnlocked(
+        HashSet<(Guid RoomId, DateOnly Period)> issued, Room room, DateOnly period)
+    {
+        if (issued.Contains((room.Id, period)))
+            throw new AppException(ErrorKind.Conflict, "reading_locked",
+                $"Phòng {room.Code} đã phát hành hóa đơn kỳ {period:MM/yyyy}. Hủy hóa đơn đó rồi mới sửa số được.");
     }
 
     // ---- Dựng bảng ----
@@ -124,6 +140,8 @@ public class ReadingService(
         // Chưa cấu hình giá thì vẫn cho nhập nước.
         var needsWater = config is null || config.WaterMode == WaterMode.PerCubicMeter;
 
+        var issued = await invoices.ListIssuedAsync(propertyId, ct);
+
         var rows = list.Select(room =>
         {
             var lease = room.Leases.OrderByDescending(item => item.StartDate).FirstOrDefault();
@@ -137,7 +155,8 @@ public class ReadingService(
                         kwh, water.Consumption ?? 0))
                     : null;
 
-            return new ReadingRowDto(room.Id, room.Code, lease?.Tenant.FullName, electricity, water, bill);
+            return new ReadingRowDto(room.Id, room.Code, lease?.Tenant.FullName, electricity, water, bill,
+                issued.Contains((room.Id, month)));
         }).ToList();
 
         return new ReadingSheetDto(month, needsWater, notice, rows);

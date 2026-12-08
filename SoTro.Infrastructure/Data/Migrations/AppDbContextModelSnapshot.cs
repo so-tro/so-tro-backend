@@ -87,6 +87,242 @@ namespace SoTro.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SoTro.Domain.Entities.Invoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<string>("AccountName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("account_name")
+                        .HasComment("Tên chủ tài khoản.");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("account_number")
+                        .HasComment("Số tài khoản.");
+
+                    b.Property<string>("BankBin")
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("bank_bin")
+                        .HasComment("Mã BIN ngân hàng nhận tiền. Null là nhà chưa chọn tài khoản.");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank_name")
+                        .HasComment("Tên ngân hàng.");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)")
+                        .HasColumnName("code")
+                        .HasComment("Mã hóa đơn, cũng là nội dung chuyển khoản. Không trùng trong toàn hệ thống.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date")
+                        .HasComment("Hạn thanh toán.");
+
+                    b.Property<DateTimeOffset?>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at")
+                        .HasComment("Lúc phát hành.");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id")
+                        .HasComment("Chủ trọ sở hữu.");
+
+                    b.Property<DateOnly>("Period")
+                        .HasColumnType("date")
+                        .HasColumnName("period")
+                        .HasComment("Ngày 1 của tháng tính tiền.");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("property_id")
+                        .HasComment("Nhà trọ.");
+
+                    b.Property<string>("PropertyName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("property_name")
+                        .HasComment("Tên nhà lúc phát hành.");
+
+                    b.Property<string>("PublicToken")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("public_token")
+                        .HasComment("Mã ngẫu nhiên trong link khách xem.");
+
+                    b.Property<string>("RoomCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("room_code")
+                        .HasComment("Số phòng lúc lập.");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id")
+                        .HasComment("Phòng.");
+
+                    b.Property<bool>("RoundToThousand")
+                        .HasColumnType("boolean")
+                        .HasColumnName("round_to_thousand")
+                        .HasComment("Làm tròn tổng đến 1.000đ.");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status")
+                        .HasComment("Trạng thái. Giá trị: Draft = Nháp, còn sửa được; Issued = Đã phát hành, bị khóa; Void = Đã hủy, giữ làm lịch sử.");
+
+                    b.Property<string>("TenantName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tenant_name")
+                        .HasComment("Tên khách lúc lập.");
+
+                    b.Property<long>("Total")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total")
+                        .HasComment("Tổng phải trả (đồng).");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("void_reason")
+                        .HasComment("Lý do hủy.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invoices");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invoices_code");
+
+                    b.HasIndex("PropertyId")
+                        .HasDatabaseName("ix_invoices_property_id");
+
+                    b.HasIndex("PublicToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invoices_public_token");
+
+                    b.HasIndex("RoomId", "Period")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invoices_room_id_period")
+                        .HasFilter("status <> 'Void'");
+
+                    b.HasIndex("OwnerId", "PropertyId", "Period")
+                        .HasDatabaseName("ix_invoices_owner_id_property_id_period");
+
+                    b.ToTable("invoices", null, t =>
+                        {
+                            t.HasComment("Hóa đơn một phòng trong một kỳ. Tên nhà, tên khách, tài khoản và các dòng tiền được chụp lại,\n            để sửa dữ liệu sau này không làm đổi hóa đơn đã phát hành.");
+                        });
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.InvoiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount")
+                        .HasComment("Thành tiền, âm là giảm trừ.");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invoice_id")
+                        .HasComment("Hóa đơn chứa dòng này.");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind")
+                        .HasComment("Loại dòng. Giá trị: Rent = Tiền phòng; Electricity = Tiền điện và VAT điện; Water = Tiền nước; Service = Phí dịch vụ; Adjustment = Khoản thêm tay, âm là giảm trừ.");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no")
+                        .HasComment("Thứ tự hiển thị.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name")
+                        .HasComment("Tên khoản.");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note")
+                        .HasComment("Ghi chú, ví dụ số cũ và số mới của đồng hồ.");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id")
+                        .HasComment("Chủ trọ sở hữu.");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("quantity")
+                        .HasComment("Số lượng.");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unit")
+                        .HasComment("Đơn vị.");
+
+                    b.Property<long?>("UnitPrice")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unit_price")
+                        .HasComment("Đơn giá, null khi không có một đơn giá chung.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invoice_lines");
+
+                    b.HasIndex("InvoiceId")
+                        .HasDatabaseName("ix_invoice_lines_invoice_id");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_invoice_lines_owner_id");
+
+                    b.ToTable("invoice_lines", null, t =>
+                        {
+                            t.HasComment("Một dòng tiền đã chụp lại trên hóa đơn.");
+                        });
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.Lease", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1012,6 +1248,47 @@ namespace SoTro.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_bank_accounts_users_owner_id");
                 });
 
+            modelBuilder.Entity("SoTro.Domain.Entities.Invoice", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoices_users_owner_id");
+
+                    b.HasOne("SoTro.Domain.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoices_properties_property_id");
+
+                    b.HasOne("SoTro.Domain.Entities.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoices_rooms_room_id");
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.InvoiceLine", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.Invoice", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoice_lines_invoices_invoice_id");
+
+                    b.HasOne("SoTro.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoice_lines_users_owner_id");
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.Lease", b =>
                 {
                     b.HasOne("SoTro.Domain.Entities.User", null)
@@ -1186,6 +1463,11 @@ namespace SoTro.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_user_tokens_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.Invoice", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("SoTro.Domain.Entities.Room", b =>

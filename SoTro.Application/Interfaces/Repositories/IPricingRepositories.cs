@@ -28,6 +28,9 @@ public interface IPricingRepository
     /// <summary>Cấu hình có kỳ áp dụng mới nhất của nhà, để sửa. Null nếu chưa có.</summary>
     Task<PricingConfig?> GetLatestAsync(Guid propertyId, CancellationToken ct);
 
+    /// <summary>Cấu hình đang áp dụng cho kỳ cho trước. Null nếu kỳ đó chưa có giá.</summary>
+    Task<PricingConfig?> GetEffectiveAsync(Guid propertyId, DateOnly period, CancellationToken ct);
+
     /// <summary>Biểu giá điện đang hiệu lực tại ngày cho trước, kèm các bậc.</summary>
     Task<TariffSchedule?> GetTariffAsync(DateOnly date, CancellationToken ct);
 

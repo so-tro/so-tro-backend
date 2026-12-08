@@ -49,6 +49,12 @@ public class PricingRepository(AppDbContext db) : IPricingRepository
             .OrderByDescending(config => config.EffectiveFrom)
             .FirstOrDefaultAsync(ct);
 
+    public Task<PricingConfig?> GetEffectiveAsync(Guid propertyId, DateOnly period, CancellationToken ct) =>
+        db.PricingConfigs.AsNoTracking()
+            .Where(config => config.PropertyId == propertyId && config.EffectiveFrom <= period)
+            .OrderByDescending(config => config.EffectiveFrom)
+            .FirstOrDefaultAsync(ct);
+
     public Task<TariffSchedule?> GetTariffAsync(DateOnly date, CancellationToken ct) =>
         db.TariffSchedules.AsNoTracking()
             .Include(schedule => schedule.Tiers)

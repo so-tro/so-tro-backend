@@ -17,17 +17,26 @@ public class ApiSurfaceTests
     private static readonly string[] OwnerEndpoints =
     [
         "DELETE api/v1/bank-accounts/{id:guid}",
+        "DELETE api/v1/invoices/{id:guid}",
+        "DELETE api/v1/invoices/{id:guid}/adjustments/{lineId:guid}",
         "DELETE api/v1/rooms/{id:guid}",
         "DELETE api/v1/service-fees/{id:guid}",
         "GET api/v1/bank-accounts",
+        "GET api/v1/invoices/{id:guid}",
         "GET api/v1/properties",
         "GET api/v1/properties/{id:guid}",
+        "GET api/v1/properties/{propertyId:guid}/invoices",
         "GET api/v1/properties/{propertyId:guid}/readings",
         "GET api/v1/properties/{propertyId:guid}/rooms",
         "GET api/v1/properties/{propertyId:guid}/service-fees",
         "GET api/v1/properties/{propertyId:guid}/tariffs",
         "POST api/v1/bank-accounts",
+        "POST api/v1/invoices/{id:guid}/adjustments",
+        "POST api/v1/invoices/{id:guid}/issue",
+        "POST api/v1/invoices/{id:guid}/void",
         "POST api/v1/properties",
+        "POST api/v1/properties/{propertyId:guid}/invoices/generate",
+        "POST api/v1/properties/{propertyId:guid}/invoices/issue",
         "POST api/v1/properties/{propertyId:guid}/rooms",
         "POST api/v1/properties/{propertyId:guid}/rooms/bulk",
         "POST api/v1/properties/{propertyId:guid}/service-fees",
@@ -45,10 +54,21 @@ public class ApiSurfaceTests
     [Fact]
     public void Business_endpoints_are_exactly_the_expected_ones_and_owner_only()
     {
-        var actual = Endpoints().Where(e => !e.Route.Contains("api/v1/auth")).ToList();
+        var actual = Endpoints()
+            .Where(e => !e.Route.Contains("api/v1/auth") && !e.Route.Contains("api/v1/public"))
+            .ToList();
 
         Assert.Equal(OwnerEndpoints, actual.Select(e => e.Route).Order(StringComparer.Ordinal));
         Assert.All(actual, e => Assert.Equal("Owner", e.Roles));
+    }
+
+    // Phần không cần đăng nhập chỉ được đọc một hóa đơn theo mã trong link.
+    [Fact]
+    public void Only_one_public_endpoint_exists()
+    {
+        var actual = Endpoints().Where(e => e.Route.Contains("api/v1/public"));
+
+        Assert.Equal("GET api/v1/public/invoices/{token}", Assert.Single(actual).Route);
     }
 
     // Đọc bảng định tuyến mà MVC dựng ra, không cần chạy máy chủ hay database.

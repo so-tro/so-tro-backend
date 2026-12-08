@@ -28,6 +28,7 @@ public class ApiSurfaceTests
         "GET api/v1/properties/{propertyId:guid}/debts",
         "GET api/v1/properties/{propertyId:guid}/invoices",
         "GET api/v1/properties/{propertyId:guid}/readings",
+        "GET api/v1/properties/{propertyId:guid}/reports",
         "GET api/v1/properties/{propertyId:guid}/rooms",
         "GET api/v1/properties/{propertyId:guid}/service-fees",
         "GET api/v1/properties/{propertyId:guid}/tariffs",

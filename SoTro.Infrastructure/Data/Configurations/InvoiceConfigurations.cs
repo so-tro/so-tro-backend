@@ -31,6 +31,21 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.HasOne<Property>().WithMany().HasForeignKey(invoice => invoice.PropertyId);
         builder.HasOne<Room>().WithMany().HasForeignKey(invoice => invoice.RoomId);
         builder.HasMany(invoice => invoice.Lines).WithOne().HasForeignKey(line => line.InvoiceId);
+        builder.HasMany(invoice => invoice.Payments).WithOne().HasForeignKey(payment => payment.InvoiceId);
+        builder.HasOne<Lease>().WithMany().HasForeignKey(invoice => invoice.LeaseId);
+        builder.HasOne<Invoice>().WithMany().HasForeignKey(invoice => invoice.CarriedToInvoiceId);
+    }
+}
+
+/// <summary>Cấu hình bảng payments.</summary>
+public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
+{
+    /// <summary>Khai báo độ dài và quan hệ.</summary>
+    public void Configure(EntityTypeBuilder<Payment> builder)
+    {
+        builder.Property(payment => payment.Note).HasMaxLength(200);
+        builder.Property(payment => payment.VoidReason).HasMaxLength(200);
+        builder.HasOne<User>().WithMany().HasForeignKey(payment => payment.OwnerId);
     }
 }
 

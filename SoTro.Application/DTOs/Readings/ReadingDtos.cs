@@ -61,7 +61,7 @@ public record MeterDto(
 /// Locked: đã phát hành hóa đơn cho kỳ này nên không sửa được số.
 /// </summary>
 public record ReadingRowDto(
-    Guid RoomId, string RoomCode, string? TenantName, MeterDto Electricity, MeterDto Water, Bill? Bill, bool Locked);
+    Guid RoomId, string RoomCode, string? TenantName, MeterDto Electricity, MeterDto Water, Bill? Bill, bool Locked, Guid? LeaseId);
 
 /// <summary>
 /// Bảng chốt số của một nhà trong một kỳ. NeedsWater false là nhà không tính nước theo đồng hồ.

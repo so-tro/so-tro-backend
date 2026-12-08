@@ -156,7 +156,7 @@ public class ReadingService(
                     : null;
 
             return new ReadingRowDto(room.Id, room.Code, lease?.Tenant.FullName, electricity, water, bill,
-                issued.Contains((room.Id, month)));
+                issued.Contains((room.Id, month)), lease?.Id);
         }).ToList();
 
         return new ReadingSheetDto(month, needsWater, notice, rows);

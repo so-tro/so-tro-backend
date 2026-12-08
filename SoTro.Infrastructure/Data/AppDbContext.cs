@@ -38,6 +38,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
     // Hóa đơn
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+    public DbSet<Payment> Payments => Set<Payment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -55,6 +56,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
         modelBuilder.Entity<MeterReading>().HasQueryFilter(reading => reading.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<Invoice>().HasQueryFilter(invoice => invoice.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<InvoiceLine>().HasQueryFilter(line => line.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<Payment>().HasQueryFilter(payment => payment.OwnerId == CurrentOwnerId);
 
         modelBuilder.ApplyXmlComments(); // Gọi cuối vì comment của enum phụ thuộc kiểu lưu.
     }

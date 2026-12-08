@@ -24,4 +24,15 @@ public enum BillLineKind
     Service,
     /// <summary>Khoản thêm tay, âm là giảm trừ</summary>
     Adjustment,
+    /// <summary>Nợ hoặc tiền trả dư chuyển từ kỳ trước</summary>
+    CarryOver,
+}
+
+/// <summary>Hình thức trả tiền.</summary>
+public enum PaymentMethod
+{
+    /// <summary>Tiền mặt</summary>
+    Cash,
+    /// <summary>Chuyển khoản</summary>
+    BankTransfer,
 }

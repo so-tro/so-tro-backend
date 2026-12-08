@@ -21,6 +21,9 @@ public class Invoice : AuditableEntity
     /// <summary>Phòng.</summary>
     public Guid RoomId { get; set; }
 
+    /// <summary>Đợt thuê chịu hóa đơn này. Nợ đi theo đợt thuê, không theo phòng.</summary>
+    public Guid? LeaseId { get; set; }
+
     /// <summary>Ngày 1 của tháng tính tiền.</summary>
     public DateOnly Period { get; set; }
 
@@ -71,16 +74,31 @@ public class Invoice : AuditableEntity
     /// <summary>Lý do hủy.</summary>
     public string? VoidReason { get; set; }
 
+    /// <summary>Hóa đơn đã nhận số còn lại của hóa đơn này. Khác null thì không thu ở đây nữa.</summary>
+    public Guid? CarriedToInvoiceId { get; set; }
+
+    /// <summary>Các lần thu, gồm cả lần đã hủy.</summary>
+    public ICollection<Payment> Payments { get; set; } = [];
+
+    /// <summary>Số đã thu.</summary>
+    public long PaidAmount => Payments.Where(payment => payment.VoidedAt == null).Sum(payment => payment.Amount);
+
+    /// <summary>Số còn phải trả, âm là khách đang trả dư.</summary>
+    public long Remaining => Total - PaidAmount;
+
     /// <summary>Các dòng tiền.</summary>
     public ICollection<InvoiceLine> Lines { get; set; } = [];
 
-    /// <summary>Tính lại tổng từ các dòng.</summary>
+    /// <summary>Tiền phát sinh của riêng kỳ này, không gồm phần chuyển từ kỳ trước.</summary>
+    public long Charges => Lines.Where(line => line.Kind != BillLineKind.CarryOver).Sum(line => line.Amount);
+
+    /// <summary>Tính lại tổng từ các dòng. Chỉ làm tròn tiền kỳ này, nợ cũ giữ đúng từng đồng.</summary>
     public void UpdateTotal()
     {
-        var sum = Lines.Sum(line => line.Amount);
-        Total = RoundToThousand
-            ? (long)Math.Round(sum / 1000m, 0, MidpointRounding.AwayFromZero) * 1000
-            : sum;
+        var charges = RoundToThousand
+            ? (long)Math.Round(Charges / 1000m, 0, MidpointRounding.AwayFromZero) * 1000
+            : Charges;
+        Total = charges + Lines.Where(line => line.Kind == BillLineKind.CarryOver).Sum(line => line.Amount);
     }
 }
 

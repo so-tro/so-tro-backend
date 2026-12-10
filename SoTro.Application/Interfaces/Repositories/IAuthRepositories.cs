@@ -8,6 +8,12 @@ public interface IUnitOfWork
 {
     /// <summary>Lưu mọi thay đổi đang chờ.</summary>
     Task<int> SaveChangesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Chạy nhiều lần lưu như một thao tác: lỗi thì hoàn tác hết. commit = false để xem trước
+    /// kết quả rồi hoàn tác.
+    /// </summary>
+    Task<T> InTransactionAsync<T>(Func<Task<T>> action, bool commit, CancellationToken ct);
 }
 
 /// <summary>Truy vấn tài khoản.</summary>

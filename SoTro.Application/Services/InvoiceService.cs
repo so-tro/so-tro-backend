@@ -38,8 +38,23 @@ public class InvoiceService(
         return await ToListAsync(property, sheet, list, ct);
     }
 
-    // Nháp đã có được tính lại, giữ nguyên các khoản thêm tay.
     public async Task<InvoiceListDto> GenerateAsync(Guid propertyId, DateOnly period, CancellationToken ct)
+    {
+        var (property, sheet, list) = await GenerateCoreAsync(propertyId, period, null, ct);
+        return await ToListAsync(property, sheet, list, ct);
+    }
+
+    public async Task<Guid?> GenerateForRoomAsync(
+        Guid propertyId, Guid roomId, DateOnly period, CancellationToken ct)
+    {
+        var (_, sheet, list) = await GenerateCoreAsync(propertyId, period, roomId, ct);
+        if (!sheet.Rooms.Any(row => row.RoomId == roomId && row.Bill is not null)) return null;
+        return list.First(item => item.RoomId == roomId && item.Status != InvoiceStatus.Void).Id;
+    }
+
+    // Nháp đã có được tính lại, giữ nguyên các khoản thêm tay. roomId null là cả nhà.
+    private async Task<(Property, ReadingSheetDto, List<Invoice>)> GenerateCoreAsync(
+        Guid propertyId, DateOnly period, Guid? roomId, CancellationToken ct)
     {
         var property = await FindPropertyAsync(propertyId, ct);
         var month = FirstDay(period);
@@ -50,7 +65,7 @@ public class InvoiceService(
         var list = await invoices.ListAsync(propertyId, month, ct);
         var issued = await invoices.ListIssuedInvoicesAsync(propertyId, ct);
 
-        foreach (var row in sheet.Rooms.Where(row => row.Bill is not null))
+        foreach (var row in sheet.Rooms.Where(row => row.Bill is not null && (roomId == null || row.RoomId == roomId)))
         {
             var active = list.FirstOrDefault(item => item.RoomId == row.RoomId && item.Status != InvoiceStatus.Void);
             if (active is null)
@@ -66,7 +81,7 @@ public class InvoiceService(
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        return await ToListAsync(property, sheet, list, ct);
+        return (property, sheet, list);
     }
 
     public async Task<InvoiceListDto> IssueAllAsync(Guid propertyId, DateOnly period, CancellationToken ct)

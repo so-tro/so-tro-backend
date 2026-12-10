@@ -35,4 +35,6 @@ public enum PaymentMethod
     Cash,
     /// <summary>Chuyển khoản</summary>
     BankTransfer,
+    /// <summary>Trừ vào tiền cọc khi trả phòng</summary>
+    Deposit,
 }

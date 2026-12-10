@@ -553,7 +553,7 @@ namespace SoTro.Infrastructure.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("method")
-                        .HasComment("Hình thức trả. Giá trị: Cash = Tiền mặt; BankTransfer = Chuyển khoản.");
+                        .HasComment("Hình thức trả. Giá trị: Cash = Tiền mặt; BankTransfer = Chuyển khoản; Deposit = Trừ vào tiền cọc khi trả phòng.");
 
                     b.Property<string>("Note")
                         .HasMaxLength(200)

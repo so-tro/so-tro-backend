@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using SoTro.Application.DTOs.Invoices;
+using SoTro.Application.DTOs.Readings;
 
 namespace SoTro.Application.DTOs.Rooms;
 
@@ -78,7 +80,26 @@ public class CheckoutRequest
     /// <summary>Ghi chú, ví dụ lý do trừ cọc.</summary>
     [MaxLength(500)]
     public string? Note { get; set; }
+
+    /// <summary>Phần cọc trừ vào số khách còn nợ (đồng).</summary>
+    [Range(0, 1_000_000_000)]
+    public long DepositDeducted { get; set; }
+
+    /// <summary>Trả phòng mà không lập hóa đơn cuối.</summary>
+    public bool SkipInvoice { get; set; }
+
+    /// <summary>Số điện nước chốt lúc đi. Server tự gán phòng.</summary>
+    public List<ReadingInput> Readings { get; set; } = [];
 }
+
+/// <summary>
+/// Kết quả (hoặc bản xem trước) của việc trả phòng. Invoice: hóa đơn tháng cuối, null khi không lập.
+/// AlreadyIssued: hóa đơn tháng cuối đã phát hành từ trước. Owing: tổng khách còn nợ trước khi trừ cọc.
+/// Kept: phần cọc chủ trọ giữ lại.
+/// </summary>
+public record CheckoutResultDto(
+    InvoiceDto? Invoice, bool AlreadyIssued, long Owing, long Deposit, long Deducted, long Refund, long Kept,
+    string? Warning);
 
 // ---- Dữ liệu ra ----
 

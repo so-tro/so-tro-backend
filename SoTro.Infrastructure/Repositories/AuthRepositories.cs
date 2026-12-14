@@ -30,6 +30,12 @@ public class UserRepository(AppDbContext db) : IUserRepository
     public void Add(User user) => db.Users.Add(user);
 }
 
+/// <summary>Ghi lịch sử đăng nhập.</summary>
+public class LoginEventRepository(AppDbContext db) : ILoginEventRepository
+{
+    public void Add(LoginEvent item) => db.LoginEvents.Add(item);
+}
+
 /// <summary>Truy vấn refresh token.</summary>
 public class RefreshTokenRepository(AppDbContext db) : IRefreshTokenRepository
 {

@@ -47,3 +47,17 @@ Cấu hình khi chạy dev nằm trong `SoTro.Api/appsettings.Development.json`:
 - `Cors:AllowedOrigins`: địa chỉ của frontend, mặc định là http://localhost:3000.
 
 Mật khẩu `sotro_dev` chỉ dùng cho máy local.
+
+## Tài khoản quản trị
+
+Admin không có trang đăng ký. Đặt hai biến môi trường rồi chạy API một lần (PowerShell):
+
+```powershell
+dotnet ef database update -p SoTro.Infrastructure -s SoTro.Api
+$env:Admin__Email = "admin@example.com"
+$env:Admin__Password = "<mật khẩu ít nhất 12 ký tự>"
+dotnet run --project SoTro.Api
+```
+
+API tạo tài khoản nếu email chưa có. Email đã có tài khoản thì giữ nguyên, không nâng quyền và không đổi mật khẩu.
+Đăng nhập ở trang đăng nhập thường, admin được đưa vào `/admin`. Không ghi mật khẩu vào file trong repo.

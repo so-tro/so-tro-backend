@@ -16,6 +16,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<UserToken> UserTokens => Set<UserToken>();
+    public DbSet<LoginEvent> LoginEvents => Set<LoginEvent>();
+
+    // Quản trị
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     // Nhà trọ
     public DbSet<Property> Properties => Set<Property>();
@@ -59,6 +63,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
         modelBuilder.Entity<Payment>().HasQueryFilter(payment => payment.OwnerId == CurrentOwnerId);
 
         modelBuilder.ApplyXmlComments(); // Gọi cuối vì comment của enum phụ thuộc kiểu lưu.
+    }
+
+    // Không commit thì transaction tự hoàn tác khi được giải phóng.
+    public async Task<T> InTransactionAsync<T>(Func<Task<T>> action, bool commit, CancellationToken ct)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(ct);
+        var result = await action();
+        if (commit) await transaction.CommitAsync(ct);
+        return result;
     }
 
     // Gán thời gian tạo, cập nhật trước khi lưu.

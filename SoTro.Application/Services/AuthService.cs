@@ -11,11 +11,13 @@ using SoTro.Domain.Exceptions;
 
 namespace SoTro.Application.Services;
 
-/// <summary>Xử lý đăng ký, đăng nhập, phiên và mật khẩu.</summary>
+/// <summary>Xử lý đăng ký, đăng nhập, phiên và mật khẩu. Mỗi lần đăng nhập vào tài khoản có thật đều được ghi lại.</summary>
 public partial class AuthService(
     IUserRepository users,
     IRefreshTokenRepository refreshTokens,
     IUserTokenRepository userTokens,
+    ILoginEventRepository loginEvents,
+    IClientInfo client,
     IUnitOfWork unitOfWork,
     IPasswordHasher hasher,
     ITokenService tokens,
@@ -76,8 +78,12 @@ public partial class AuthService(
 
         var now = clock.GetUtcNow();
         if (user.LockoutEndAt > now)
+        {
+            Record(user, LoginResult.TemporarilyLocked, LoginMethod.Password, ip);
+            await unitOfWork.SaveChangesAsync(ct);
             throw new AppException(ErrorKind.TooManyRequests, "account_temporarily_locked",
                 "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.");
+        }
 
         if (!passwordOk)
         {
@@ -87,14 +93,16 @@ public partial class AuthService(
                 user.AccessFailedCount = 0;
                 user.LockoutEndAt = now.AddMinutes(_auth.LockoutMinutes);
             }
+            Record(user, LoginResult.WrongPassword, LoginMethod.Password, ip);
             await unitOfWork.SaveChangesAsync(ct);
             throw InvalidCredentials();
         }
 
-        EnsureCanSignIn(user);
+        await EnsureCanSignInAsync(user, LoginMethod.Password, ip, ct);
         user.AccessFailedCount = 0;
         user.LockoutEndAt = null;
         user.LastLoginAt = now;
+        Record(user, LoginResult.Success, LoginMethod.Password, ip);
         return await IssueSessionAsync(user, now, ip, ct);
     }
 
@@ -137,6 +145,9 @@ public partial class AuthService(
             }
             else
             {
+                // Kiểm tra khóa trước khi liên kết, để tài khoản bị khóa không bị thay đổi gì.
+                if (user.Status == UserStatus.Locked)
+                    await EnsureCanSignInAsync(user, LoginMethod.Google, ip, ct);
                 if (user.GoogleSubject is not null && user.GoogleSubject != identity.Subject)
                     throw new AppException(ErrorKind.Conflict, "google_account_mismatch",
                         "Email này đã liên kết với một tài khoản Google khác.");
@@ -154,8 +165,9 @@ public partial class AuthService(
             }
         }
 
-        EnsureCanSignIn(user);
+        await EnsureCanSignInAsync(user, LoginMethod.Google, ip, ct);
         user.LastLoginAt = now;
+        Record(user, LoginResult.Success, LoginMethod.Google, ip);
         return await IssueSessionAsync(user, now, ip, ct);
     }
 
@@ -352,6 +364,35 @@ public partial class AuthService(
     {
         user.EmailConfirmedAt ??= now;
         if (user.Status == UserStatus.PendingVerification) user.Status = UserStatus.Active;
+    }
+
+    // Ghi lại lần bị từ chối trước khi báo lỗi.
+    private async Task EnsureCanSignInAsync(User user, LoginMethod method, IPAddress? ip, CancellationToken ct)
+    {
+        LoginResult? blocked = user.Status switch
+        {
+            UserStatus.Locked => LoginResult.AccountLocked,
+            UserStatus.PendingVerification => LoginResult.EmailNotVerified,
+            _ => null,
+        };
+        if (blocked is null) return;
+        Record(user, blocked.Value, method, ip);
+        await unitOfWork.SaveChangesAsync(ct);
+        EnsureCanSignIn(user);
+    }
+
+    private void Record(User user, LoginResult result, LoginMethod method, IPAddress? ip)
+    {
+        var agent = client.UserAgent;
+        loginEvents.Add(new LoginEvent
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            Result = result,
+            Method = method,
+            Ip = ip,
+            UserAgent = agent?.Length > 300 ? agent[..300] : agent,
+        });
     }
 
     private static void EnsureCanSignIn(User user)

@@ -128,8 +128,8 @@ public class RoomService(
         var lease = await FindActiveLeaseAsync(tenantId, ct);
         if (request.EndDate < lease.StartDate)
             throw Invalid("end_date_before_start", "Ngày trả phòng không được trước ngày vào.");
-        if (request.DepositRefund > lease.DepositAmount)
-            throw Invalid("refund_exceeds_deposit", "Tiền trả lại không được lớn hơn tiền cọc.");
+        if (request.DepositRefund + request.DepositDeducted > lease.DepositAmount)
+            throw Invalid("refund_exceeds_deposit", "Tiền trừ và trả lại không được lớn hơn tiền cọc.");
 
         lease.EndDate = request.EndDate;
         lease.DepositRefund = request.DepositRefund;

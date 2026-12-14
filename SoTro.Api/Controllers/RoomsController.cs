@@ -35,12 +35,4 @@ public class RoomsController(IRoomService rooms)
     [HttpPut("~/api/v1/tenants/{id:guid}")]
     public async Task<ActionResult<RoomDto>> UpdateTenancy(Guid id, TenancyRequest request, CancellationToken ct) =>
         await Service.UpdateTenancyAsync(id, request, ct);
-
-    /// <summary>Khách trả phòng.</summary>
-    [HttpPost("~/api/v1/tenants/{id:guid}/checkout")]
-    public async Task<IActionResult> Checkout(Guid id, CheckoutRequest request, CancellationToken ct)
-    {
-        await Service.CheckoutAsync(id, request, ct);
-        return NoContent();
-    }
 }

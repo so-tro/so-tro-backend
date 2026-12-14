@@ -23,6 +23,70 @@ namespace SoTro.Infrastructure.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("SoTro.Domain.Entities.AuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("action")
+                        .HasComment("Hành động. Giá trị: LockOwner = Khóa tài khoản; UnlockOwner = Mở khóa tài khoản; ResetPassword = Gửi đặt lại mật khẩu.");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("admin_id")
+                        .HasComment("Quản trị viên thực hiện.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("detail")
+                        .HasComment("Chi tiết, ví dụ lý do khóa.");
+
+                    b.Property<IPAddress>("Ip")
+                        .HasColumnType("inet")
+                        .HasColumnName("ip")
+                        .HasComment("Địa chỉ IP của quản trị viên.");
+
+                    b.Property<Guid>("TargetUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_user_id")
+                        .HasComment("Tài khoản bị tác động.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_logs");
+
+                    b.HasIndex("AdminId")
+                        .HasDatabaseName("ix_audit_logs_admin_id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_audit_logs_created_at");
+
+                    b.HasIndex("TargetUserId")
+                        .HasDatabaseName("ix_audit_logs_target_user_id");
+
+                    b.ToTable("audit_logs", null, t =>
+                        {
+                            t.HasComment("Nhật ký thao tác của quản trị viên. Chỉ thêm, không sửa, không xóa.");
+                        });
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.BankAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -433,6 +497,66 @@ namespace SoTro.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SoTro.Domain.Entities.LoginEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<IPAddress>("Ip")
+                        .HasColumnType("inet")
+                        .HasColumnName("ip")
+                        .HasComment("Địa chỉ IP.");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("method")
+                        .HasComment("Cách đăng nhập. Giá trị: Password = Mật khẩu; Google = Google.");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("result")
+                        .HasComment("Kết quả. Giá trị: Success = Thành công; WrongPassword = Sai mật khẩu; TemporarilyLocked = Đang bị khóa tạm do sai nhiều lần; AccountLocked = Tài khoản bị khóa; EmailNotVerified = Chưa xác thực email.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("user_agent")
+                        .HasComment("Chuỗi nhận diện trình duyệt và thiết bị.");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id")
+                        .HasComment("Tài khoản được đăng nhập.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_login_events");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_login_events_user_id_created_at");
+
+                    b.ToTable("login_events", null, t =>
+                        {
+                            t.HasComment("Một lần đăng nhập vào tài khoản có thật, thành công hoặc không. Chỉ thêm, không sửa.");
+                        });
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.MeterReading", b =>
                 {
                     b.Property<Guid>("Id")
@@ -553,7 +677,7 @@ namespace SoTro.Infrastructure.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("method")
-                        .HasComment("Hình thức trả. Giá trị: Cash = Tiền mặt; BankTransfer = Chuyển khoản.");
+                        .HasComment("Hình thức trả. Giá trị: Cash = Tiền mặt; BankTransfer = Chuyển khoản; Deposit = Trừ vào tiền cọc khi trả phòng.");
 
                     b.Property<string>("Note")
                         .HasMaxLength(200)
@@ -1331,6 +1455,27 @@ namespace SoTro.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SoTro.Domain.Entities.AuditLog", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.User", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_logs_users_admin_id");
+
+                    b.HasOne("SoTro.Domain.Entities.User", "TargetUser")
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_logs_users_target_user_id");
+
+                    b.Navigation("Admin");
+
+                    b.Navigation("TargetUser");
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.BankAccount", b =>
                 {
                     b.HasOne("SoTro.Domain.Entities.User", null)
@@ -1420,6 +1565,18 @@ namespace SoTro.Infrastructure.Data.Migrations
                     b.Navigation("Room");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.LoginEvent", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_login_events_users_user_id");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SoTro.Domain.Entities.MeterReading", b =>

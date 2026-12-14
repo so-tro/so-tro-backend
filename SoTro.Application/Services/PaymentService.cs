@@ -27,6 +27,9 @@ public class PaymentService(
         var paidOn = request.PaidOn!.Value;
         if (request.Amount <= 0)
             throw new AppException(ErrorKind.Validation, "amount_required", "Số tiền phải lớn hơn 0.");
+        // Trừ cọc chỉ ghi qua luồng trả phòng, để khớp với tiền cọc của đợt thuê.
+        if (request.Method == PaymentMethod.Deposit)
+            throw new AppException(ErrorKind.Validation, "method_not_allowed", "Chỉ trừ cọc được khi trả phòng.");
         if (paidOn > Today)
             throw new AppException(ErrorKind.Validation, "paid_on_future", "Ngày thu không được ở tương lai.");
 

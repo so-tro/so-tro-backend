@@ -8,6 +8,7 @@ using SoTro.Api.Middleware;
 using SoTro.Application;
 using SoTro.Application.Interfaces.Services;
 using SoTro.Application.Options;
+using SoTro.Application.Services;
 using SoTro.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,6 +25,7 @@ builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOpt
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddScoped<IClientInfo, HttpCurrentUser>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -68,6 +70,17 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 var app = builder.Build();
+
+// Tạo tài khoản quản trị khi có đủ Admin:Email và Admin:Password (đặt bằng user-secrets hoặc biến môi trường).
+var adminEmail = app.Configuration["Admin:Email"];
+var adminPassword = app.Configuration["Admin:Password"];
+if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrEmpty(adminPassword))
+{
+    using var scope = app.Services.CreateScope();
+    var created = await scope.ServiceProvider.GetRequiredService<AdminSeeder>()
+        .EnsureAsync(adminEmail, adminPassword, CancellationToken.None);
+    if (created) app.Logger.LogInformation("Đã tạo tài khoản quản trị.");
+}
 
 app.UseExceptionHandler();
 

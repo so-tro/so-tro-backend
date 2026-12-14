@@ -41,6 +41,13 @@ public interface IUserRepository
     void Add(User user);
 }
 
+/// <summary>Ghi lịch sử đăng nhập.</summary>
+public interface ILoginEventRepository
+{
+    /// <summary>Thêm một lần đăng nhập (chưa lưu).</summary>
+    void Add(LoginEvent item);
+}
+
 /// <summary>Truy vấn refresh token.</summary>
 public interface IRefreshTokenRepository
 {

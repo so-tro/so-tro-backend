@@ -56,11 +56,33 @@ public class ApiSurfaceTests
         "PUT api/v1/tenants/{id:guid}",
     ];
 
+    // API quản trị, chỉ dành cho admin.
+    private static readonly string[] AdminEndpoints =
+    [
+        "GET api/v1/admin/audit-logs",
+        "GET api/v1/admin/overview",
+        "GET api/v1/admin/owners",
+        "GET api/v1/admin/owners/{id:guid}",
+        "GET api/v1/admin/owners/{id:guid}/logins",
+        "POST api/v1/admin/owners/{id:guid}/lock",
+        "POST api/v1/admin/owners/{id:guid}/reset-password",
+        "POST api/v1/admin/owners/{id:guid}/unlock",
+    ];
+
+    [Fact]
+    public void Admin_endpoints_are_exactly_the_expected_ones_and_admin_only()
+    {
+        var actual = Endpoints().Where(e => e.Route.Contains("api/v1/admin")).ToList();
+
+        Assert.Equal(AdminEndpoints, actual.Select(e => e.Route).Order(StringComparer.Ordinal));
+        Assert.All(actual, e => Assert.Equal("Admin", e.Policy));
+    }
+
     [Fact]
     public void Business_endpoints_are_exactly_the_expected_ones_and_owner_only()
     {
         var actual = Endpoints()
-            .Where(e => !e.Route.Contains("api/v1/auth") && !e.Route.Contains("api/v1/public"))
+            .Where(e => !e.Route.Contains("api/v1/auth") && !e.Route.Contains("api/v1/public") && !e.Route.Contains("api/v1/admin"))
             .ToList();
 
         Assert.Equal(OwnerEndpoints, actual.Select(e => e.Route).Order(StringComparer.Ordinal));
@@ -77,7 +99,7 @@ public class ApiSurfaceTests
     }
 
     // Đọc bảng định tuyến mà MVC dựng ra, không cần chạy máy chủ hay database.
-    private static List<(string Route, string? Roles)> Endpoints()
+    private static List<(string Route, string? Roles, string? Policy)> Endpoints()
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddControllers().AddApplicationPart(typeof(PropertiesController).Assembly);
@@ -88,7 +110,8 @@ public class ApiSurfaceTests
                 .SelectMany(constraint => constraint.HttpMethods)
                 .Select(method => (
                     $"{method} {action.AttributeRouteInfo!.Template}",
-                    action.EndpointMetadata.OfType<AuthorizeAttribute>().FirstOrDefault()?.Roles)))
+                    action.EndpointMetadata.OfType<AuthorizeAttribute>().FirstOrDefault()?.Roles,
+                    action.EndpointMetadata.OfType<AuthorizeAttribute>().FirstOrDefault()?.Policy)))
             .ToList();
     }
 }

@@ -209,7 +209,8 @@ public sealed class CheckoutTests : IDisposable
     {
         var db = Db(userId);
         return new PaymentService(
-            new InvoiceRepository(db), new PropertyRepository(db), Invoices(db), db, new FixedClock());
+            new InvoiceRepository(db), new PropertyRepository(db), Invoices(db), new BankFeedRepository(db), db,
+            new FixedClock());
     }
 
     // Các service dùng chung một DbContext, giống trong một request.

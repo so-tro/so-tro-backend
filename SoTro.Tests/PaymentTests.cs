@@ -331,7 +331,8 @@ public sealed class PaymentTests : IDisposable
     private PaymentService Payments(Guid? userId)
     {
         var db = Db(userId);
-        return new PaymentService(new InvoiceRepository(db), new PropertyRepository(db), InvoicesOn(db), db, _clock);
+        return new PaymentService(
+            new InvoiceRepository(db), new PropertyRepository(db), InvoicesOn(db), new BankFeedRepository(db), db, _clock);
     }
 
     private ReadingService Readings(AppDbContext db) => new(

@@ -29,6 +29,15 @@ public interface IInvoiceRepository
     /// <summary>Mã đã được dùng chưa, xét trên mọi chủ trọ.</summary>
     Task<bool> CodeExistsAsync(string code, CancellationToken ct);
 
+    /// <summary>Hóa đơn theo mã, kèm các lần thu. Chỉ của chủ trọ hiện tại.</summary>
+    Task<List<Invoice>> ListByCodesAsync(IReadOnlyCollection<string> codes, CancellationToken ct);
+
+    /// <summary>Hóa đơn theo id, kèm các lần thu.</summary>
+    Task<List<Invoice>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
+    /// <summary>Hóa đơn đã phát hành, chưa chuyển nợ, từ kỳ này trở lại đây, kèm các lần thu.</summary>
+    Task<List<Invoice>> ListOpenAsync(DateOnly sincePeriod, CancellationToken ct);
+
     /// <summary>Thêm hóa đơn kèm các dòng (chưa lưu).</summary>
     void Add(Invoice invoice);
 

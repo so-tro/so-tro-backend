@@ -46,6 +46,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(payment => payment.Note).HasMaxLength(200);
         builder.Property(payment => payment.VoidReason).HasMaxLength(200);
         builder.HasOne<User>().WithMany().HasForeignKey(payment => payment.OwnerId);
+        builder.HasOne<BankTransaction>().WithMany().HasForeignKey(payment => payment.BankTransactionId);
     }
 }
 

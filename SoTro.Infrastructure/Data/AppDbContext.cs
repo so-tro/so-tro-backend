@@ -7,10 +7,16 @@ namespace SoTro.Infrastructure.Data;
 
 /// <summary>DbContext của ứng dụng, mỗi DbSet ứng với một bảng.</summary>
 public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser currentUser)
-    : DbContext(options), SoTro.Application.Interfaces.Repositories.IUnitOfWork
+    : DbContext(options), SoTro.Application.Interfaces.Repositories.IUnitOfWork, IOwnerScope
 {
+    // Chủ trọ mà request không đăng nhập (webhook) được phép đại diện, sau khi đã xác thực bằng khóa.
+    private Guid? _actAsOwner;
+
     // Chưa đăng nhập thì là Guid.Empty, không khớp chủ trọ nào nên không đọc được gì.
-    private Guid CurrentOwnerId => currentUser.UserId ?? Guid.Empty;
+    private Guid CurrentOwnerId => _actAsOwner ?? currentUser.UserId ?? Guid.Empty;
+
+    // Chỉ gọi sau khi đã xác thực khóa của chủ trọ đó.
+    public void ActAs(Guid ownerId) => _actAsOwner = ownerId;
 
     // Tài khoản
     public DbSet<User> Users => Set<User>();
@@ -44,6 +50,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Payment> Payments => Set<Payment>();
 
+    // Đối soát chuyển khoản
+    public DbSet<BankFeedIntegration> BankFeedIntegrations => Set<BankFeedIntegration>();
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -61,6 +71,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
         modelBuilder.Entity<Invoice>().HasQueryFilter(invoice => invoice.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<InvoiceLine>().HasQueryFilter(line => line.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<Payment>().HasQueryFilter(payment => payment.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<BankFeedIntegration>().HasQueryFilter(integration => integration.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<BankTransaction>().HasQueryFilter(transaction => transaction.OwnerId == CurrentOwnerId);
 
         modelBuilder.ApplyXmlComments(); // Gọi cuối vì comment của enum phụ thuộc kiểu lưu.
     }

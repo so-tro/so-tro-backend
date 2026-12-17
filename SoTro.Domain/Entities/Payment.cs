@@ -24,6 +24,9 @@ public class Payment : AuditableEntity
     /// <summary>Ngày khách trả.</summary>
     public DateOnly PaidOn { get; set; }
 
+    /// <summary>Giao dịch ngân hàng sinh ra lần thu này. Null là chủ trọ tự ghi.</summary>
+    public Guid? BankTransactionId { get; set; }
+
     /// <summary>Ghi chú.</summary>
     public string? Note { get; set; }
 

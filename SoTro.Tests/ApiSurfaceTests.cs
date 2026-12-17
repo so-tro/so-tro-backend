@@ -17,11 +17,14 @@ public class ApiSurfaceTests
     private static readonly string[] OwnerEndpoints =
     [
         "DELETE api/v1/bank-accounts/{id:guid}",
+        "DELETE api/v1/bank-feed",
         "DELETE api/v1/invoices/{id:guid}",
         "DELETE api/v1/invoices/{id:guid}/adjustments/{lineId:guid}",
         "DELETE api/v1/rooms/{id:guid}",
         "DELETE api/v1/service-fees/{id:guid}",
         "GET api/v1/bank-accounts",
+        "GET api/v1/bank-feed",
+        "GET api/v1/bank-transactions",
         "GET api/v1/invoices/{id:guid}",
         "GET api/v1/properties",
         "GET api/v1/properties/{id:guid}",
@@ -33,6 +36,10 @@ public class ApiSurfaceTests
         "GET api/v1/properties/{propertyId:guid}/service-fees",
         "GET api/v1/properties/{propertyId:guid}/tariffs",
         "POST api/v1/bank-accounts",
+        "POST api/v1/bank-feed",
+        "POST api/v1/bank-transactions/{id:guid}/assign",
+        "POST api/v1/bank-transactions/{id:guid}/ignore",
+        "POST api/v1/bank-transactions/{id:guid}/rematch",
         "POST api/v1/invoices/{id:guid}/adjustments",
         "POST api/v1/invoices/{id:guid}/issue",
         "POST api/v1/invoices/{id:guid}/payments",
@@ -82,7 +89,8 @@ public class ApiSurfaceTests
     public void Business_endpoints_are_exactly_the_expected_ones_and_owner_only()
     {
         var actual = Endpoints()
-            .Where(e => !e.Route.Contains("api/v1/auth") && !e.Route.Contains("api/v1/public") && !e.Route.Contains("api/v1/admin"))
+            .Where(e => !e.Route.Contains("api/v1/auth") && !e.Route.Contains("api/v1/public") && !e.Route.Contains("api/v1/admin")
+                && !e.Route.Contains("api/v1/webhooks"))
             .ToList();
 
         Assert.Equal(OwnerEndpoints, actual.Select(e => e.Route).Order(StringComparer.Ordinal));
@@ -96,6 +104,17 @@ public class ApiSurfaceTests
         var actual = Endpoints().Where(e => e.Route.Contains("api/v1/public"));
 
         Assert.Equal("GET api/v1/public/invoices/{token}", Assert.Single(actual).Route);
+    }
+
+    // Webhook ngân hàng là API ẩn danh duy nhất ngoài đăng nhập và link hóa đơn; bảo vệ bằng khóa trong header.
+    [Fact]
+    public void Only_one_webhook_endpoint_exists_and_it_is_anonymous()
+    {
+        var actual = Assert.Single(Endpoints(), e => e.Route.Contains("api/v1/webhooks"));
+
+        Assert.Equal("POST api/v1/webhooks/bank/{provider}/{integrationId:guid}", actual.Route);
+        Assert.Null(actual.Roles);
+        Assert.Null(actual.Policy);
     }
 
     // Đọc bảng định tuyến mà MVC dựng ra, không cần chạy máy chủ hay database.

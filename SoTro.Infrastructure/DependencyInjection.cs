@@ -34,6 +34,9 @@ public static class DependencyInjection
         services.AddScoped<IMeterReadingRepository, MeterReadingRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IAdminRepository, AdminRepository>();
+        services.AddScoped<IBankFeedRepository, BankFeedRepository>();
+        services.AddScoped<IOwnerScope>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddSingleton<IBankFeedProvider, SePayFeedProvider>();
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<ITokenService, TokenService>();

@@ -13,6 +13,7 @@ public class PaymentService(
     IInvoiceRepository invoices,
     IPropertyRepository properties,
     IInvoiceService invoiceService,
+    IBankFeedRepository bankFeed,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IPaymentService
 {
@@ -57,6 +58,15 @@ public class PaymentService(
 
         payment.VoidedAt = clock.GetUtcNow();
         payment.VoidReason = request.Reason.Trim();
+
+        // Lần thu tự động bị hủy thì giao dịch quay về chờ, để gán lại cho đúng hóa đơn.
+        if (payment.BankTransactionId is { } transactionId
+            && await bankFeed.GetTransactionAsync(transactionId, ct) is { } transaction)
+        {
+            transaction.Status = BankTransactionStatus.Pending;
+            transaction.Reason = BankTransactionReason.Manual;
+            transaction.InvoiceId = null;
+        }
         await unitOfWork.SaveChangesAsync(ct);
         return await invoiceService.GetAsync(invoiceId, ct);
     }

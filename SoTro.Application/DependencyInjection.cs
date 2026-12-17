@@ -24,6 +24,9 @@ public static class DependencyInjection
         services.AddScoped<ICheckoutService, CheckoutService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<BankReconciler>();
+        services.AddScoped<IBankFeedService, BankFeedService>();
+        services.AddScoped<IBankWebhookService, BankWebhookService>();
         services.AddScoped<AdminSeeder>();
         return services;
     }

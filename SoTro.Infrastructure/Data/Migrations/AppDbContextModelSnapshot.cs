@@ -963,6 +963,63 @@ namespace SoTro.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SoTro.Domain.Entities.ReminderLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasComment("Khóa chính.");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("channel")
+                        .HasComment("Kênh đã dùng. Giá trị: Zalo = Mở Zalo của khách để gửi; Sms = Mở ứng dụng tin nhắn SMS; Copy = Chép nội dung để gửi nơi khác.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasComment("Thời điểm tạo (UTC).");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invoice_id")
+                        .HasComment("Hóa đơn được nhắc.");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("message")
+                        .HasComment("Nội dung đã gửi hoặc chép.");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id")
+                        .HasComment("Chủ trọ sở hữu.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasComment("Thời điểm cập nhật gần nhất (UTC).");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reminder_logs");
+
+                    b.HasIndex("InvoiceId")
+                        .HasDatabaseName("ix_reminder_logs_invoice_id");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_reminder_logs_owner_id");
+
+                    b.ToTable("reminder_logs", null, t =>
+                        {
+                            t.HasComment("Một lần chủ trọ nhắc nợ một hóa đơn. Chỉ thêm, không sửa; thời điểm nhắc là CreatedAt.");
+                        });
+                });
+
             modelBuilder.Entity("SoTro.Domain.Entities.Room", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1672,6 +1729,23 @@ namespace SoTro.Infrastructure.Data.Migrations
                     b.Navigation("ReplacedBy");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SoTro.Domain.Entities.ReminderLog", b =>
+                {
+                    b.HasOne("SoTro.Domain.Entities.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reminder_logs_invoices_invoice_id");
+
+                    b.HasOne("SoTro.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reminder_logs_users_owner_id");
                 });
 
             modelBuilder.Entity("SoTro.Domain.Entities.Room", b =>

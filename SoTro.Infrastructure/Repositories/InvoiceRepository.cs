@@ -49,6 +49,9 @@ public class InvoiceRepository(AppDbContext db) : IInvoiceRepository
     public Task<bool> CodeExistsAsync(string code, CancellationToken ct) =>
         db.Invoices.IgnoreQueryFilters().AnyAsync(invoice => invoice.Code == code, ct);
 
+    public Task<List<Invoice>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        db.Invoices.Include(invoice => invoice.Payments).Where(invoice => ids.Contains(invoice.Id)).ToListAsync(ct);
+
     // ---- Ghi ----
 
     public void Add(Invoice invoice) => db.Invoices.Add(invoice);

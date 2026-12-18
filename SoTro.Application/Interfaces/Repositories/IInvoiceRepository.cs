@@ -29,6 +29,9 @@ public interface IInvoiceRepository
     /// <summary>Mã đã được dùng chưa, xét trên mọi chủ trọ.</summary>
     Task<bool> CodeExistsAsync(string code, CancellationToken ct);
 
+    /// <summary>Hóa đơn theo id, kèm các lần thu.</summary>
+    Task<List<Invoice>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
     /// <summary>Thêm hóa đơn kèm các dòng (chưa lưu).</summary>
     void Add(Invoice invoice);
 
